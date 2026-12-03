@@ -63,8 +63,9 @@ jobs:
       # Android SDK with sdkmanager on PATH, so install packages directly.
       - name: Install SDK packages for compileSdk 36
         run: |
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
-          yes | sdkmanager --licenses > /dev/null || true
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
 
       - name: Install dependencies
         working-directory: ${{ env.NATIVE_DIR }}
