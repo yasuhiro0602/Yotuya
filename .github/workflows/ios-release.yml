@@ -104,6 +104,8 @@ jobs:
       - name: Archive (manual signing)
         working-directory: ${{ env.NATIVE_DIR }}
         run: |
+          sed -i '' 's/CODE_SIGN_IDENTITY = "iPhone Developer";/CODE_SIGN_IDENTITY = "Apple Distribution";/g' ios/App/App.xcodeproj/project.pbxproj
+          grep -n "CODE_SIGN_IDENTITY" ios/App/App.xcodeproj/project.pbxproj
           xcodebuild -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
