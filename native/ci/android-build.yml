@@ -77,6 +77,10 @@ jobs:
           bash ./sync-www.sh   # copies ../index.html etc. into www/
           npx cap sync android
 
+      - name: Make gradlew executable
+        working-directory: ${{ env.NATIVE_DIR }}/android
+        run: chmod +x ./gradlew # the +x bit is lost through Windows checkouts
+
       - name: Build debug APK
         working-directory: ${{ env.NATIVE_DIR }}/android
         run: ./gradlew assembleDebug
