@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Refresh native/www/ from the master web build in the parent folder.
+# Mirrors the asset set used by ../deploy/deploy_prototype.py, EXCEPT:
+#   - sw.js is intentionally NOT copied (service workers are not used
+#     inside Capacitor; see README.md).
+#   - manifest.webmanifest is intentionally NOT copied (PWA manifest is
+#     ignored by the native shells; see README.md).
+set -euo pipefail
+
+APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"   # ~/workspace/sophia-no-mikata
+WWW_DIR="$(cd "$(dirname "$0")" && pwd)/www"
+
+mkdir -p "$WWW_DIR/icons"
+
+cp "$APP_DIR/index.html"            "$WWW_DIR/index.html"
+cp "$APP_DIR/terms.html"            "$WWW_DIR/terms.html"
+cp "$APP_DIR/privacy.html"          "$WWW_DIR/privacy.html"
+cp "$APP_DIR/splash.jpg"            "$WWW_DIR/splash.jpg"
+cp "$APP_DIR/friend-versions/courses-light.js" "$WWW_DIR/courses-light.js"
+cp "$APP_DIR/courses-rich-1.js"     "$WWW_DIR/courses-rich-1.js"
+cp "$APP_DIR/courses-rich-2.js"     "$WWW_DIR/courses-rich-2.js"
+cp "$APP_DIR/courses-rich-3.js"     "$WWW_DIR/courses-rich-3.js"
+cp "$APP_DIR/courses-rich-4.js"     "$WWW_DIR/courses-rich-4.js"
+cp "$APP_DIR/icons/icon-192.png"    "$WWW_DIR/icons/icon-192.png"
+cp "$APP_DIR/icons/icon-512.png"    "$WWW_DIR/icons/icon-512.png"
+cp "$APP_DIR/icons/icon-180.png"    "$WWW_DIR/icons/icon-180.png"
+
+echo "www/ refreshed:"
+ls -la "$WWW_DIR" "$WWW_DIR/icons"
+md5sum "$WWW_DIR/index.html"
