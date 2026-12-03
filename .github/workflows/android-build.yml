@@ -57,9 +57,10 @@ jobs:
           distribution: temurin
           java-version: '17' # required by the Android Gradle Plugin used by Capacitor 8
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # NOTE (2026-12-04): android-actions/setup-android@v3 failed on the
+      # current ubuntu-latest image (preinstalled sdkmanager version check /
+      # cmdline-tools download path). GitHub's ubuntu images already ship the
+      # Android SDK with sdkmanager on PATH, so install packages directly.
       - name: Install SDK packages for compileSdk 36
         run: |
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
