@@ -74,5 +74,14 @@
 	<array>
 		<string>location</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.876585514925-acu3vd7gieqibp29po62qb9ofmrhs3nr</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
