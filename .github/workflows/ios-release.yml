@@ -101,19 +101,20 @@ jobs:
           </plist>
           EOF
 
+      # Signing is scoped to the App target's Release build settings in
+      # project.pbxproj (team / Manual / "Apple Distribution" /
+      # "Mikata App Store"). Do NOT pass signing settings as xcodebuild
+      # command-line overrides: they apply to EVERY target in the build,
+      # including SPM package targets, which reject provisioning
+      # profiles and fail the archive with exit code 65.
       - name: Archive (manual signing)
         working-directory: ${{ env.NATIVE_DIR }}
         run: |
-          sed -i '' 's/CODE_SIGN_IDENTITY = "iPhone Developer";/CODE_SIGN_IDENTITY = "Apple Distribution";/g' ios/App/App.xcodeproj/project.pbxproj
-          grep -n "CODE_SIGN_IDENTITY" ios/App/App.xcodeproj/project.pbxproj
+          grep -nE "CODE_SIGN_IDENTITY|CODE_SIGN_STYLE|DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER" ios/App/App.xcodeproj/project.pbxproj
           xcodebuild -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
             -archivePath $RUNNER_TEMP/App.xcarchive \
-            DEVELOPMENT_TEAM=${TEAM_ID} \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="${PROFILE_NAME}" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             clean archive
 
