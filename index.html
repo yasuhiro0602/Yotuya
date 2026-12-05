@@ -693,7 +693,7 @@
       .fac-filter button{ min-height:40px; padding:7px 14px; font-size:12.5px; border-radius:999px; }
       .chip{ padding:6px 12px; }
       .info-chips .chip{ padding:7px 12px; }
-      .sheet-head{ padding:12px 16px 10px; }
+      .sheet-head{ padding:calc(12px + env(safe-area-inset-top, 0px)) 16px 10px; }
       .sheet-head .ttl{ font-size:16px; }
       .xbtn{ width:44px; height:44px; min-width:44px; border:1px solid var(--app-line); box-shadow:0 1px 3px rgba(20,16,24,.05); }
       .course-hero{ border-radius:0 0 28px 28px; padding:20px 20px 22px; margin:0 -16px 16px; }
@@ -1296,7 +1296,7 @@
       .phone.drawer-open .drawer-scrim{ opacity:1; }
       .drawer{ position:absolute; top:0; left:0; bottom:0; z-index:41; width:min(302px,82%);
         background:var(--app-card); color:var(--app-ink); display:flex; flex-direction:column;
-        padding:26px 14px 16px; transform:translateX(-104%);
+        padding:calc(26px + env(safe-area-inset-top, 0px)) 14px 16px; transform:translateX(-104%);
         transition:transform .3s cubic-bezier(.32,.72,.24,1);
         box-shadow:10px 0 34px rgba(12,5,18,.28); visibility:hidden; }
       .phone.drawer-open .drawer{ transform:translateX(0); visibility:visible; }
@@ -25252,7 +25252,7 @@ var FMT = {
            従来のモック表示のままアプリは動作する
          ============================================================ */
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-      import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signOut, onAuthStateChanged, reauthenticateWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+      import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged, reauthenticateWithPopup, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
       import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, deleteField, serverTimestamp, collection, query, where, orderBy, startAt, endAt, limit, getDocs, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
       const firebaseConfig = {
@@ -25278,6 +25278,54 @@ var FMT = {
       } catch (e) {
         console.warn("Firebaseの初期化に失敗しました（従来表示のまま動作します）", e);
         setLoginStatus("ログイン機能を読み込めませんでした。通信環境を確認してください。");
+      }
+
+      /* ---------- ネイティブ版（Capacitor）のログイン ----------
+         アプリ内 WebView では Firebase のポップアップ方式が
+         auth/cancelled-popup-request で失敗するため、ネイティブでは
+         @capacitor-firebase/authentication プラグインで資格情報だけを
+         取得し、Web と同じ Firebase Auth（JS SDK）へ
+         signInWithCredential で渡す。ログイン後の処理は
+         onAuthStateChanged の既存経路と完全に共通になる。
+         Web/PWA では isNativeApp() が常に false で、従来のポップアップ
+         方式のまま一切変わらない。 */
+      function isNativeApp() {
+        try {
+          const c = window.Capacitor;
+          return !!(c && typeof c.isNativePlatform === "function" && c.isNativePlatform());
+        } catch (e) { return false; }
+      }
+      let nativeAuthPlugin = null;
+      function getNativeAuthPlugin() {
+        if (!isNativeApp()) return null;
+        if (nativeAuthPlugin) return nativeAuthPlugin;
+        try {
+          const c = window.Capacitor;
+          nativeAuthPlugin = (c.Plugins && c.Plugins.FirebaseAuthentication) ||
+            (typeof c.registerPlugin === "function" ? c.registerPlugin("FirebaseAuthentication") : null);
+        } catch (e) { nativeAuthPlugin = null; }
+        return nativeAuthPlugin;
+      }
+      function nativeAuthError(code) {
+        const e = new Error(code);
+        e.code = code;
+        return e;
+      }
+      async function nativeGoogleCredential() {
+        const plugin = getNativeAuthPlugin();
+        if (!plugin) throw nativeAuthError("auth/native-unavailable");
+        const res = await plugin.signInWithGoogle();
+        const idToken = res && res.credential && res.credential.idToken;
+        if (!idToken) throw nativeAuthError("auth/native-no-token");
+        return GoogleAuthProvider.credential(idToken);
+      }
+      async function nativeAppleCredential() {
+        const plugin = getNativeAuthPlugin();
+        if (!plugin) throw nativeAuthError("auth/native-unavailable");
+        const res = await plugin.signInWithApple();
+        const cred = (res && res.credential) || {};
+        if (!cred.idToken) throw nativeAuthError("auth/native-no-token");
+        return new OAuthProvider("apple.com").credential({ idToken: cred.idToken, rawNonce: cred.nonce || undefined });
       }
 
       /* ログアウト時にゲスト表示へ戻すための控え */
@@ -26551,15 +26599,25 @@ var FMT = {
           const prog = (t) => { if (typeof window.__acdProgress === "function") { try { window.__acdProgress(t); } catch (e) {} } };
           const codeOf = (e) => (e && e.code) ? String(e.code) : "error";
           const reasonOf = (e) => (e && e.code === "permission-denied") ? "denied" : codeOf(e);
-          /* (1) 再認証：このアプリのログインは Google のみ。ポップアップを
-             閉じた場合は中止し、データには一切触らない。 */
-          prog("本人確認のため、Googleログインの画面を開きます…");
+          /* (1) 再認証：ポップアップ（Web）／ネイティブ資格情報（アプリ）
+             で本人確認する。キャンセルした場合は中止し、データには
+             一切触らない。Web では従来どおり Google のみ対応で、
+             Apple のみのユーザーは unsupported-provider で正直に中止する。
+             ネイティブでは Apple のみのユーザーも資格情報で再認証できる。 */
+          prog("本人確認のため、ログインの画面を開きます…");
           const providerIds = (user.providerData || []).map((p) => p.providerId);
-          if (providerIds.length && providerIds.indexOf("google.com") < 0) {
+          if (!isNativeApp() && providerIds.length && providerIds.indexOf("google.com") < 0) {
             return fail("unsupported-provider", { providers: providerIds });
           }
           try {
-            await reauthenticateWithPopup(user, new GoogleAuthProvider());
+            if (isNativeApp()) {
+              const cred = (providerIds.indexOf("google.com") < 0 && providerIds.indexOf("apple.com") >= 0)
+                ? await nativeAppleCredential()
+                : await nativeGoogleCredential();
+              await reauthenticateWithCredential(user, cred);
+            } else {
+              await reauthenticateWithPopup(user, new GoogleAuthProvider());
+            }
           } catch (e) {
             const c = codeOf(e);
             return fail((c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") ? "reauth-cancelled" : "reauth-failed", { code: c });
@@ -26709,7 +26767,11 @@ var FMT = {
         if (loginBtn) loginBtn.addEventListener("click", async () => {
           setLoginStatus("Googleのログイン画面を開いています…");
           try {
-            await signInWithPopup(auth, new GoogleAuthProvider());
+            if (isNativeApp()) {
+              await signInWithCredential(auth, await nativeGoogleCredential());
+            } else {
+              await signInWithPopup(auth, new GoogleAuthProvider());
+            }
             setLoginStatus("");
           } catch (e) {
             console.warn("ログインに失敗しました", e);
@@ -26725,7 +26787,11 @@ var FMT = {
         if (appleLoginBtn) appleLoginBtn.addEventListener("click", async () => {
           setLoginStatus("Appleのログイン画面を開いています…");
           try {
-            await signInWithPopup(auth, new OAuthProvider("apple.com"));
+            if (isNativeApp()) {
+              await signInWithCredential(auth, await nativeAppleCredential());
+            } else {
+              await signInWithPopup(auth, new OAuthProvider("apple.com"));
+            }
             setLoginStatus("");
           } catch (e) {
             console.warn("Appleログインに失敗しました", e);
