@@ -695,6 +695,17 @@
       .info-chips .chip{ padding:7px 12px; }
       .sheet-head{ padding:calc(12px + env(safe-area-inset-top, 0px)) 16px 10px; }
       .sheet-head .ttl{ font-size:16px; }
+      /* ===== safe-area top sweep: the status-bar band stays on the plain
+         background and coloured headers start below it (zero overlap).
+         #sheet-course is headless by design (its sheet-head is display:none),
+         so the sheet itself takes the inset: the band shows the sheet's
+         plain background and the course hero starts under it, at rest and
+         while scrolling. Its floating grabber follows the hero down.
+         The full-screen map overlay is position:fixed, so its head takes
+         the inset instead of sliding under the clock/battery. */
+      #sheet-course{ padding-top:env(safe-area-inset-top, 0px); }
+      #sheet-course.on .v2-grab{ top:calc(8px + env(safe-area-inset-top, 0px)); }
+      .map-full .map-full-head{ padding-top:calc(12px + env(safe-area-inset-top, 0px)); }
       .xbtn{ width:44px; height:44px; min-width:44px; border:1px solid var(--app-line); box-shadow:0 1px 3px rgba(20,16,24,.05); }
       .course-hero{ border-radius:0 0 28px 28px; padding:20px 20px 22px; margin:0 -16px 16px; }
       .course-hero h2{ font-size:22px; }
@@ -25311,6 +25322,27 @@ var FMT = {
         e.code = code;
         return e;
       }
+      /* ---------- ログイン診断（ネイティブ版のみ） ----------
+         ビルド12の実機テストで、ボタンを押すと「ログイン画面を
+         開いています…」のままネイティブの画面が出ず、エラー表示も
+         ないまま止まる事象があった。プラグインの呼び出しが応答を
+         返さないと await が永久に進まずステータスも更新されない
+         ため、段階ごとの文言と見張りタイマで「どこで止まったか」を
+         画面に出す。見張りは文言を出すだけで処理自体は止めない
+         （ネイティブの画面で本人が操作中の場合は正当に時間が
+         かかるため、完了すればそのままログインが進む）。 */
+      function loginErrDetail(e) {
+        const code = (e && e.code) ? String(e.code) : "unknown";
+        const msg = (e && e.message) ? String(e.message) : "";
+        return (msg && msg !== code) ? (code + " / " + msg) : code;
+      }
+      function loginStageWatchdog(stage) {
+        let stopped = false;
+        const timer = setTimeout(() => {
+          if (!stopped) setLoginStatus("応答がありません（timeout: " + stage + "）。この文言をそのまま教えてください。");
+        }, 45000);
+        return function () { stopped = true; clearTimeout(timer); };
+      }
       async function nativeGoogleCredential() {
         const plugin = getNativeAuthPlugin();
         if (!plugin) throw nativeAuthError("auth/native-unavailable");
@@ -25326,6 +25358,57 @@ var FMT = {
         const cred = (res && res.credential) || {};
         if (!cred.idToken) throw nativeAuthError("auth/native-no-token");
         return new OAuthProvider("apple.com").credential({ idToken: cred.idToken, rawNonce: cred.nonce || undefined });
+      }
+
+      /* ---------- ネイティブ版：プッシュ通知（APNs / FCM） ----------
+         @capacitor/push-notifications で端末の FCM トークンを取得し、
+         users/{uid}/private/push に保存する。users 本体は「ログイン中なら
+         誰でも読める」ため、トークンは本人のみ読み書きできる private
+         側に置く（ルール v9 の既存範囲で動き、追加変更は不要）。
+         送信は Cloud Functions 側（お知らせ作成時に全端末へ配信）。
+         Web/PWA では何もしない。失敗してもログインや他の機能は止めない。 */
+      let pushPlugin = null;
+      function getPushPlugin() {
+        if (!isNativeApp()) return null;
+        if (pushPlugin) return pushPlugin;
+        try {
+          const c = window.Capacitor;
+          pushPlugin = (c.Plugins && c.Plugins.PushNotifications) ||
+            (typeof c.registerPlugin === "function" ? c.registerPlugin("PushNotifications") : null);
+        } catch (e) { pushPlugin = null; }
+        return pushPlugin;
+      }
+      async function savePushToken(uid, token) {
+        if (!uid || !token) return;
+        try {
+          const ref = doc(db, "users", uid, "private", "push");
+          const snap = await getDoc(ref);
+          const cur = (snap.exists() && Array.isArray(snap.data().tokens)) ? snap.data().tokens : [];
+          if (cur.indexOf(token) < 0) {
+            await setDoc(ref, { tokens: cur.concat([token]).slice(-5), updatedAt: Date.now() }, { merge: true });
+          }
+        } catch (e) { console.warn("プッシュトークンの保存に失敗しました", e); }
+      }
+      let pushRegisteredFor = "";
+      async function registerPushToken(user) {
+        try {
+          const plugin = getPushPlugin();
+          if (!plugin || !user || !user.uid) return;
+          if (pushRegisteredFor === user.uid) return;
+          pushRegisteredFor = user.uid;
+          let perm = await plugin.checkPermissions();
+          if (perm && perm.receive === "prompt") perm = await plugin.requestPermissions();
+          if (!perm || perm.receive !== "granted") return;
+          await plugin.addListener("registration", (t) => {
+            if (t && t.value) savePushToken(user.uid, t.value);
+          });
+          await plugin.addListener("registrationError", (err) => {
+            console.warn("プッシュ通知の登録に失敗しました", err);
+          });
+          await plugin.register();
+        } catch (e) {
+          console.warn("プッシュ通知の初期化に失敗しました", e);
+        }
       }
 
       /* ログアウト時にゲスト表示へ戻すための控え */
@@ -26761,6 +26844,9 @@ var FMT = {
           try { await loadAnnounceNow(); } catch (e) { /* お知らせの読み込み失敗を連携側に伝播させない */ }
           /* 第37弾：お知らせ履歴も読み込んで一覧・未読バッジへ渡す（失敗は無音） */
           try { await loadAnnounceListNow(); } catch (e) { /* お知らせ履歴の読み込み失敗を連携側に伝播させない */ }
+          /* プッシュ通知：ネイティブ版のみ、ログイン後にトークンを登録する
+             （Web では内部で即座に終了する。失敗しても処理は止めない） */
+          registerPushToken(user);
         });
 
         const loginBtn = el("btn-google-login");
@@ -26768,14 +26854,25 @@ var FMT = {
           setLoginStatus("Googleのログイン画面を開いています…");
           try {
             if (isNativeApp()) {
-              await signInWithCredential(auth, await nativeGoogleCredential());
+              setLoginStatus("ネイティブログインを開始…");
+              let cred = null;
+              const stopPluginWatch = loginStageWatchdog("plugin-signin");
+              try {
+                setLoginStatus("Googleの画面を呼んでいます…");
+                cred = await nativeGoogleCredential();
+              } finally { stopPluginWatch(); }
+              setLoginStatus("資格情報を受け取りました。ログイン処理中…");
+              const stopFbWatch = loginStageWatchdog("firebase-signin");
+              try {
+                await signInWithCredential(auth, cred);
+              } finally { stopFbWatch(); }
             } else {
               await signInWithPopup(auth, new GoogleAuthProvider());
             }
             setLoginStatus("");
           } catch (e) {
             console.warn("ログインに失敗しました", e);
-            setLoginStatus("ログインできませんでした。通信環境を確認して、もう一度お試しください。（詳細：" + ((e && e.code) || "unknown") + "）");
+            setLoginStatus("ログインできませんでした。通信環境を確認して、もう一度お試しください。（詳細：" + loginErrDetail(e) + "）");
           }
         });
 
@@ -26788,14 +26885,25 @@ var FMT = {
           setLoginStatus("Appleのログイン画面を開いています…");
           try {
             if (isNativeApp()) {
-              await signInWithCredential(auth, await nativeAppleCredential());
+              setLoginStatus("ネイティブログインを開始…");
+              let cred = null;
+              const stopPluginWatch = loginStageWatchdog("plugin-signin");
+              try {
+                setLoginStatus("Appleの画面を呼んでいます…");
+                cred = await nativeAppleCredential();
+              } finally { stopPluginWatch(); }
+              setLoginStatus("資格情報を受け取りました。ログイン処理中…");
+              const stopFbWatch = loginStageWatchdog("firebase-signin");
+              try {
+                await signInWithCredential(auth, cred);
+              } finally { stopFbWatch(); }
             } else {
               await signInWithPopup(auth, new OAuthProvider("apple.com"));
             }
             setLoginStatus("");
           } catch (e) {
             console.warn("Appleログインに失敗しました", e);
-            setLoginStatus("ログインできませんでした。通信環境を確認して、もう一度お試しください。（詳細：" + ((e && e.code) || "unknown") + "）");
+            setLoginStatus("ログインできませんでした。通信環境を確認して、もう一度お試しください。（詳細：" + loginErrDetail(e) + "）");
           }
         });
 
