@@ -6,8 +6,7 @@
     <script>
       /* ネイティブアプリ（Capacitor）内ではページ全体のピンチズームを無効化する。
          ブラウザ / PWA では従来どおり拡大できるままにする。Capacitor のブリッジは
-         ページ側スクリプトより前に注入されるため、head のこの時点で判定できる。
-         地図（Leaflet）の内部ピンチ操作はこの設定の影響を受けない。 */
+         ページ側スクリプトより前に注入されるため、head のこの時点で判定できる。 */
       (function () {
         try {
           var cap = window.Capacitor;
@@ -34,8 +33,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
-    <link rel="stylesheet" href="leaflet/leaflet.css" />
-    <script src="leaflet/leaflet.js"></script>
     <script>(function(){try{var m=localStorage.getItem("mikata-appearance");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-appearance",m);}window.__appearanceMode=(m==="dark"||m==="light")?m:"system";}catch(e){window.__appearanceMode="system";}})();</script>
     <style id="app-splash-style">
       /* 起動スプラッシュ（第12弾）：アプリを開いたら最初に1号館イラストを
@@ -1826,20 +1823,6 @@
         border-radius:999px; padding:6px 13px; font-size:13px; font-weight:800; cursor:pointer; font-family:inherit; }
       .map-pan{ flex:1; overflow:auto; -webkit-overflow-scrolling:touch; padding:6px; }
       .map-pan .map-stage{ margin:0 auto; }
-      /* ---------- real map (Leaflet + OpenStreetMap) ----------
-         模式図の上に350m円を描くと画面いっぱいになるため、実地図を
-         既定の表示にした。模式図は「模式図」切替で今まで通り使える。 */
-      .realmap-mode{ display:flex; gap:6px; margin:2px 0 10px; }
-      .realmap-mode button{ flex:1; border:1.5px solid var(--app-line); background:var(--app-card); color:var(--app-ink); border-radius:999px; padding:8px 0; font-size:13.5px; font-weight:800; cursor:pointer; font-family:inherit; }
-      .realmap-mode button.on{ background:var(--claret); border-color:var(--claret); color:#fff; }
-      #realmap-wrap{ margin-bottom:12px; }
-      #realmap{ position:relative; z-index:0; height:min(58vh, 520px); min-height:320px; border:1px solid var(--app-line); border-radius:18px; overflow:hidden; background:#e8e8e8; }
-      .realmap-jump{ display:flex; gap:6px; margin-top:8px; }
-      .realmap-jump button{ flex:1; border:1.5px solid var(--app-line); background:var(--app-card); color:var(--app-ink); border-radius:999px; padding:7px 0; font-size:13px; font-weight:800; cursor:pointer; font-family:inherit; }
-      .realmap-jump button:active{ transform:scale(.97); }
-      .realmap-pin{ display:flex; flex-direction:column; align-items:center; background:transparent; border:0; }
-      .realmap-pin .map-me-dot{ display:block; }
-      .realmap-pin.out .map-me-dot{ background:#9ca3af; }
       @media (prefers-reduced-motion: reduce){
         .map-hl.hit{ animation:none; }
         .map-hl.hit::after{ animation:none; opacity:0; }
@@ -4867,20 +4850,6 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
               <div class="tabmap-room-cands" id="tabmap-room-cands" role="listbox" aria-label="教室・設備の候補"></div>
               <p class="tabmap-room-status" id="tabmap-room-status" aria-live="polite"></p>
             </div>
-            <div class="realmap-mode" role="group" aria-label="マップ表示切替">
-              <button type="button" id="realmap-mode-map" class="on" aria-pressed="true">地図</button>
-              <button type="button" id="realmap-mode-schem" aria-pressed="false">模式図</button>
-            </div>
-            <div id="realmap-wrap">
-              <div id="realmap" aria-label="実地図"></div>
-              <div class="realmap-jump" role="group" aria-label="キャンパスへ移動">
-                <button type="button" id="realmap-jump-yotsuya">四谷</button>
-                <button type="button" id="realmap-jump-mejiro">目白聖母</button>
-                <button type="button" id="realmap-jump-me">現在地</button>
-              </div>
-              <p class="map-me-status" id="realmap-me-status" aria-live="polite"></p>
-              <p class="src-note">地図は OpenStreetMap の実地図です。青い円は出欠の自動記録の判定エリア（四谷キャンパス中心から約350m）を実際の縮尺で表示しています。位置情報はこの端末の中だけで使われ、保存・送信されることはありません。</p>
-            </div>
             <div id="tabmap-pane-yotsuya">
               <div class="map-note" aria-live="polite">
                 <div class="mn-name" id="tabmap-target-room"></div>
@@ -6869,7 +6838,13 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
             return;
           }
           /* ON にする操作そのものが許可ダイアログのトリガーになる
-             （getCurrentPosition を呼んだ時点でブラウザが許可を求める） */
+             （getCurrentPosition を呼んだ時点でブラウザが許可を求める）。
+             ON は先に確定させ、ネイティブではプラグイン側の測位も即時
+             始める（Web 測位が応答しない環境でも位置が届くように）。
+             許可が拒否された場合は従来どおり OFF に戻る。 */
+          geoEnabled = true; geoMsg = "";
+          renderGeoSettings(); renderGeoChip(); renderMapMe(); __save();
+          nativeGeoSync();
           geoFetchPosition(true);
         });
       }
@@ -6878,7 +6853,9 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
          だけ。watchPosition のような常時監視はしない。 */
       function geoFetchPosition(fromToggle){
         if (!navigator.geolocation){
-          if (fromToggle){ geoMsg = "この端末・ブラウザでは位置情報が使えません。"; renderGeoSettings(); }
+          /* ネイティブ版はプラグイン経由で測位できるため、その場合は
+             「使えません」とは言わない（測位はプラグインが届ける） */
+          if (fromToggle && !nativeGeoPlugin()){ geoMsg = "この端末・ブラウザでは位置情報が使えません。"; renderGeoSettings(); }
           return;
         }
         navigator.geolocation.getCurrentPosition(function(pos){
@@ -7081,16 +7058,13 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
         var st = document.getElementById("tabmap-me-status");
         if (st){
           st.textContent =
+            (state === "denied" || (state === "off" && geoPermDenied)) ? "位置情報の許可がないため、現在地を表示できません。" :
             state === "off" ? "位置情報をONにすると現在地が表示されます（設定の「出欠の自動記録」）。" :
-            state === "denied" ? "位置情報の許可がないため、現在地を表示できません。" :
             state === "nofix" ? "位置情報未取得です。" :
             state === "far" ? "現在地はマップの範囲外です（出席圏外）。ピンは最寄りの端に表示しています。" :
             state === "in" ? "現在地：出席圏内（四谷キャンパス内）です。" :
             "現在地：出席圏外（四谷キャンパスの外）です。";
         }
-        var rst = document.getElementById("realmap-me-status");
-        if (rst) rst.textContent = st ? st.textContent : "";
-        renderRealMapMe();
         renderMapTodayBldgs();
       }
       /* 今日の授業（休講を除く）の建物を青枠で示す。教室→建物の解決は
@@ -7123,95 +7097,6 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
       function mapGeoOnOpen(){
         renderMapMe();
         if (geoEnabled) geoFetchPosition(false);
-        if (initRealMap() && realMap){
-          try { realMap.invalidateSize(); } catch (e) {}
-          renderRealMapMe();
-        }
-      }
-
-      /* ---------- real map (Leaflet + OpenStreetMap) ----------
-         模式図の上に350m円を描くと画面いっぱいになるため、実地図を
-         既定の表示にした。模式図（教室・設備の枠表示つき）は「模式図」
-         切替で今まで通り使える。タイルは OpenStreetMap の標準タイル
-         （無料・キー不要）。座標は従来どおりメモリのみで、タイル取得
-         に座標は含まれない（タイルURLはズームとタイル番号だけ）。
-         Leaflet が読めなければ実地図は出さず模式図のままにする。 */
-      var MEJIRO_CAMPUS = { lat: 35.7208, lon: 139.6948 }; /* 目白聖母キャンパス（〒161-8550 東京都新宿区下落合4-16-11） */
-      var realMap = null, realMapPin = null, realMapZone = null;
-      var realMapMode = "map"; /* "map" = 実地図 / "schem" = 模式図 */
-      function realMapCenterFor(which){
-        if (which === "mejiro") return [MEJIRO_CAMPUS.lat, MEJIRO_CAMPUS.lon];
-        return [GEO_CAMPUS.lat, GEO_CAMPUS.lon];
-      }
-      function initRealMap(){
-        if (realMap) return true;
-        var el = document.getElementById("realmap");
-        if (!el || typeof window.L === "undefined") return false;
-        try {
-          var hasFix = (geoLastLat !== null && geoLastLon !== null);
-          var start = hasFix ? [geoLastLat, geoLastLon] : realMapCenterFor("yotsuya");
-          realMap = L.map(el, { zoomControl: true, attributionControl: true }).setView(start, hasFix ? 17 : 16);
-          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          }).addTo(realMap);
-          realMapZone = L.circle(realMapCenterFor("yotsuya"), {
-            radius: GEO_CAMPUS.radiusM, color: "#2563eb", weight: 2,
-            opacity: 0.55, fillColor: "#2563eb", fillOpacity: 0.10
-          }).addTo(realMap);
-          realMapPin = L.marker([0, 0], {
-            icon: L.divIcon({ className: "realmap-pin", html: '<span class="map-me-dot"></span>', iconSize: [24, 24], iconAnchor: [12, 12] }),
-            interactive: false, keyboard: false
-          });
-          return true;
-        } catch (e) { realMap = null; return false; }
-      }
-      function renderRealMapMe(){
-        if (!realMap || !realMapPin || !realMapZone) return;
-        try {
-          var state = mapMeState();
-          if (geoEnabled){ if (!realMap.hasLayer(realMapZone)) realMapZone.addTo(realMap); }
-          else if (realMap.hasLayer(realMapZone)) realMap.removeLayer(realMapZone);
-          if (state === "off" || state === "denied" || state === "nofix"){
-            if (realMap.hasLayer(realMapPin)) realMap.removeLayer(realMapPin);
-            return;
-          }
-          realMapPin.setLatLng([geoLastLat, geoLastLon]);
-          if (!realMap.hasLayer(realMapPin)) realMapPin.addTo(realMap);
-          var pinEl = realMapPin.getElement();
-          if (pinEl) pinEl.classList.toggle("out", state !== "in");
-        } catch (e) {}
-      }
-      function setMapViewMode(mode){
-        if (mode === "map" && typeof window.L === "undefined") mode = "schem";
-        realMapMode = (mode === "schem") ? "schem" : "map";
-        var isMap = realMapMode === "map";
-        var wrap = document.getElementById("realmap-wrap");
-        var py = document.getElementById("tabmap-pane-yotsuya");
-        var pm = document.getElementById("tabmap-pane-mejiro");
-        if (wrap) wrap.hidden = !isMap;
-        if (py) py.hidden = isMap ? true : (tabMapCampus === "mejiro");
-        if (pm) pm.hidden = isMap ? true : (tabMapCampus !== "mejiro");
-        var bm = document.getElementById("realmap-mode-map");
-        var bs = document.getElementById("realmap-mode-schem");
-        if (bm){ bm.classList.toggle("on", isMap); bm.setAttribute("aria-pressed", isMap ? "true" : "false"); }
-        if (bs){ bs.classList.toggle("on", !isMap); bs.setAttribute("aria-pressed", !isMap ? "true" : "false"); }
-        if (isMap && initRealMap() && realMap){
-          requestAnimationFrame(function(){
-            try { realMap.invalidateSize(); } catch (e) {}
-            renderRealMapMe();
-          });
-        }
-      }
-      function realMapJump(which){
-        if (!initRealMap() || !realMap) return;
-        try {
-          if (which === "me"){
-            if (geoLastLat !== null && geoLastLon !== null) realMap.setView([geoLastLat, geoLastLon], 17);
-            return;
-          }
-          realMap.setView(realMapCenterFor(which), 16);
-        } catch (e) {}
       }
 
       /* ---------- color customization (in-memory only, resets on reload) ---------- */
@@ -9681,8 +9566,6 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
         var st = document.getElementById("tabmap-room-status");
         if (!inp || !st) return;
         hideRoomCands();
-        /* 教室・設備の枠表示は模式図にしかないため、実地図表示中は先に模式図へ戻す */
-        if (realMapMode === "map") setMapViewMode("schem");
         function fail(msg){
           clearTabRoomHighlight();
           st.textContent = msg;
@@ -9754,15 +9637,14 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
         var isM = tabMapCampus === "mejiro";
         var py = document.getElementById("tabmap-pane-yotsuya");
         var pm = document.getElementById("tabmap-pane-mejiro");
-        if (py) py.hidden = (realMapMode === "map") ? true : isM;
-        if (pm) pm.hidden = (realMapMode === "map") ? true : !isM;
+        if (py) py.hidden = isM;
+        if (pm) pm.hidden = !isM;
         var by = document.getElementById("tabmap-campus-yotsuya");
         var bm = document.getElementById("tabmap-campus-mejiro");
         if (by){ by.classList.toggle("on", !isM); by.setAttribute("aria-pressed", isM ? "false" : "true"); }
         if (bm){ bm.classList.toggle("on", isM); bm.setAttribute("aria-pressed", isM ? "true" : "false"); }
         var v = document.getElementById("view-map");
         if (v) v.scrollTop = 0;
-        if (realMapMode === "map") realMapJump(tabMapCampus);
       }
       var tabMejiroSel = null;
       function setTabMejiroBldg(key){
@@ -9812,18 +9694,6 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
         if (cy) cy.addEventListener("click", function(){ setTabMapCampus("yotsuya"); });
         var cm = document.getElementById("tabmap-campus-mejiro");
         if (cm) cm.addEventListener("click", function(){ setTabMapCampus("mejiro"); });
-        /* real map: 表示切替とキャンパスジャンプ（Leaflet が無ければ模式図のまま） */
-        var rmm = document.getElementById("realmap-mode-map");
-        if (rmm) rmm.addEventListener("click", function(){ setMapViewMode("map"); });
-        var rms = document.getElementById("realmap-mode-schem");
-        if (rms) rms.addEventListener("click", function(){ setMapViewMode("schem"); });
-        var rjy = document.getElementById("realmap-jump-yotsuya");
-        if (rjy) rjy.addEventListener("click", function(){ realMapJump("yotsuya"); });
-        var rjm = document.getElementById("realmap-jump-mejiro");
-        if (rjm) rjm.addEventListener("click", function(){ realMapJump("mejiro"); });
-        var rjme = document.getElementById("realmap-jump-me");
-        if (rjme) rjme.addEventListener("click", function(){ realMapJump("me"); });
-        setMapViewMode("map");
         var zo = document.getElementById("tabmap-zoom-open");
         if (zo) zo.addEventListener("click", function(){ openTabMapFull(document.getElementById("tabmap-stage")); });
         var zom = document.getElementById("tabmap-zoom-open-mejiro");
