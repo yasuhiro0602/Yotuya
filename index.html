@@ -25263,7 +25263,7 @@ var FMT = {
            従来のモック表示のままアプリは動作する
          ============================================================ */
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-      import { getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged, reauthenticateWithPopup, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+      import { getAuth, initializeAuth, browserLocalPersistence, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged, reauthenticateWithPopup, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
       import { initializeFirestore, doc, getDoc, setDoc, deleteDoc, deleteField, serverTimestamp, collection, query, where, orderBy, startAt, endAt, limit, getDocs, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
       const firebaseConfig = {
@@ -25284,7 +25284,24 @@ var FMT = {
       let db = null;
       try {
         const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
+        /* 【ネイティブ版で signInWithCredential が返らなくなる問題の
+           根本原因と対策（2026-12-05、ビルド14で実機確認）】
+           getAuth() の既定の永続化は IndexedDB だが、Capacitor の
+           capacitor:// スキームでは WKWebView の IndexedDB の open が
+           blocked のまま固まることがあり、SDK 側の _openDatabase には
+           blocked ハンドラが無いため Auth の初期化が永久に終わらない。
+           signInWithCredential は最後に、初期化と同じ処理キューを通る
+           _updateCurrentUser を待つ作りのため、通信自体が成功しても
+           Promise が返らなくなる（エラーにもならない）。
+           対策：ネイティブ版では localStorage 永続化
+           （browserLocalPersistence）を明示した initializeAuth を使う。
+           Web/PWA は従来どおり getAuth() で一切変えない。 */
+        let nativeEnv = false;
+        try {
+          const cap = window.Capacitor;
+          nativeEnv = !!((cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()) || location.protocol === "capacitor:");
+        } catch (e) { nativeEnv = false; }
+        auth = nativeEnv ? initializeAuth(app, { persistence: browserLocalPersistence }) : getAuth(app);
         db = initializeFirestore(app, { experimentalForceLongPolling: true });
       } catch (e) {
         console.warn("Firebaseの初期化に失敗しました（従来表示のまま動作します）", e);
@@ -25358,6 +25375,29 @@ var FMT = {
         const cred = (res && res.credential) || {};
         if (!cred.idToken) throw nativeAuthError("auth/native-no-token");
         return new OAuthProvider("apple.com").credential({ idToken: cred.idToken, rawNonce: cred.nonce || undefined });
+      }
+      /* ---------- ネイティブ版：signInWithCredential の保険 ----------
+         Firebase JS SDK の通信にはタイムアウトが無く、回線側で接続が
+         固まると Promise が返らないままになる（上の永続化対策とは別に、
+         4G 等の実回線で起こりうる）。そこでネイティブ版だけ、20秒で
+         見切って資格情報を取り直し、もう一度だけ試す。本物のエラー
+         （資格情報の不一致など）は即座にそのまま投げ直す。
+         見切り後に裏で完了したログインは onAuthStateChanged 側で
+         そのまま反映される（同じアカウントなので競合しない）。 */
+      function signInAttemptTimeout(promise, ms) {
+        return Promise.race([promise, new Promise((resolve, reject) => {
+          setTimeout(() => reject(nativeAuthError("auth/signin-timeout")), ms);
+        })]);
+      }
+      async function signInWithCredentialRetry(firstCred, getFreshCred) {
+        try {
+          return await signInAttemptTimeout(signInWithCredential(auth, firstCred), 20000);
+        } catch (e) {
+          if (!e || e.code !== "auth/signin-timeout") throw e;
+          setLoginStatus("応答が遅いため、資格情報を取り直してもう一度試しています…");
+          const fresh = await getFreshCred();
+          return await signInAttemptTimeout(signInWithCredential(auth, fresh), 20000);
+        }
       }
 
       /* ---------- ネイティブ版：プッシュ通知（APNs / FCM） ----------
@@ -26864,7 +26904,7 @@ var FMT = {
               setLoginStatus("資格情報を受け取りました。ログイン処理中…");
               const stopFbWatch = loginStageWatchdog("firebase-signin");
               try {
-                await signInWithCredential(auth, cred);
+                await signInWithCredentialRetry(cred, nativeGoogleCredential);
               } finally { stopFbWatch(); }
             } else {
               await signInWithPopup(auth, new GoogleAuthProvider());
@@ -26895,7 +26935,7 @@ var FMT = {
               setLoginStatus("資格情報を受け取りました。ログイン処理中…");
               const stopFbWatch = loginStageWatchdog("firebase-signin");
               try {
-                await signInWithCredential(auth, cred);
+                await signInWithCredentialRetry(cred, nativeAppleCredential);
               } finally { stopFbWatch(); }
             } else {
               await signInWithPopup(auth, new OAuthProvider("apple.com"));
