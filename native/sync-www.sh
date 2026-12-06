@@ -21,6 +21,7 @@ cp "$APP_DIR/courses-rich-1.js"     "$WWW_DIR/courses-rich-1.js"
 cp "$APP_DIR/courses-rich-2.js"     "$WWW_DIR/courses-rich-2.js"
 cp "$APP_DIR/courses-rich-3.js"     "$WWW_DIR/courses-rich-3.js"
 cp "$APP_DIR/courses-rich-4.js"     "$WWW_DIR/courses-rich-4.js"
+cp "$APP_DIR/plan-meta.js"          "$WWW_DIR/plan-meta.js"  # team addition 2026-12-06 (plan/meeting/attendance model)
 cp "$APP_DIR/icons/icon-192.png"    "$WWW_DIR/icons/icon-192.png"
 cp "$APP_DIR/icons/icon-512.png"    "$WWW_DIR/icons/icon-512.png"
 cp "$APP_DIR/icons/icon-180.png"    "$WWW_DIR/icons/icon-180.png"
