@@ -8253,11 +8253,38 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          only the building is located — no in-building floor plan is published
          officially, so the sheet says so instead of inventing one. */
       function parseRoomToken(tok){
-        var m = String(tok || "").match(/^(\d{1,2}|紀)-(\d{3})$/);
-        if (!m) return null;
-        var floor = parseInt(m[2].charAt(0), 10);
-        if (m[1] === "紀") return { key:"ki", token:tok, floor:floor, room:m[2], label:"紀尾井坂ビル " + floor + "階 " + m[2] + "教室" };
-        return { key:m[1], token:tok, floor:floor, room:m[2], label:m[1] + "号館 " + floor + "階 " + m[2] + "教室" };
+        var raw = String(tok || "").replace(/[０-９Ａ-Ｚａ-ｚ]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); });
+        function bname(b){ return b === "紀" ? "紀尾井坂ビル" : b + "号館"; }
+        function bkey(b){ return b === "紀" ? "ki" : b; }
+        var m = raw.match(/^(\d{1,2}|紀)-(\d{3})$/);
+        if (m){
+          var floor = parseInt(m[2].charAt(0), 10);
+          /* (bx) 0始まりの3桁は階を断定せず教室番号のまま出す */
+          if (floor === 0) return { key:bkey(m[1]), token:tok, floor:floor, room:m[2], label:bname(m[1]) + " " + m[2] + "教室" };
+          return { key:bkey(m[1]), token:tok, floor:floor, room:m[2], label:bname(m[1]) + " " + floor + "階 " + m[2] + "教室" };
+        }
+        /* (bx) 地下教室（2-B201 = 2号館 地下2階 01教室） */
+        var mb = raw.match(/^(\d{1,2}|紀)-B(\d{3})([A-C])?$/);
+        if (mb){
+          var bf = parseInt(mb[2].charAt(0), 10);
+          return { key:bkey(mb[1]), token:tok, floor:-bf, room:mb[2], label:bname(mb[1]) + " 地下" + bf + "階 " + mb[2].slice(1) + "教室" + (mb[3] || "") };
+        }
+        /* (bx) 末尾のクラス文字（9-054C など） */
+        var ms = raw.match(/^(\d{1,2}|紀)-(\d{3})([A-C])$/);
+        if (ms){
+          var sf = parseInt(ms[2].charAt(0), 10);
+          return { key:bkey(ms[1]), token:tok, floor:sf, room:ms[2], label:bname(ms[1]) + " " + (sf === 0 ? "" : sf + "階 ") + ms[2] + "教室" + ms[3] };
+        }
+        /* (bx) 4桁の教室番号（2-1415a など。階は断定しない） */
+        var m4 = raw.match(/^(\d{1,2}|紀)-(\d{4})([A-Za-z])?$/);
+        if (m4){
+          return { key:bkey(m4[1]), token:tok, floor:null, room:m4[2], label:bname(m4[1]) + " " + m4[2] + "教室" + (m4[3] ? m4[3].toUpperCase() : "") };
+        }
+        /* (bx) 建物が特定できる施設名 */
+        var mk = raw.match(/^(\d{1,2})-講堂$/);
+        if (mk) return { key:mk[1], token:tok, floor:null, room:"", label:mk[1] + "号館 講堂" };
+        if (/^紀-体育館/.test(raw)) return { key:"ki", token:tok, floor:null, room:"", label:"紀尾井坂ビル 体育館" };
+        return null;
       }
       /* Every room of a course: the effective (possibly changed) room first,
          then the rest named in the room text or — for group-split courses —
@@ -8275,6 +8302,8 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (c.note && c.note.indexOf("教室") >= 0){
           (c.note.match(/(\d{1,2}|紀)-\d{3}/g) || []).forEach(push);
         }
+        /* (bx) 教室欄の文章・括弧内に埋め込まれた教室番号も拾う（例：「火3・火4とも 9-053Ｃ」「史学科会議室（7-1011）」） */
+        (String(c.room || "").match(/(\d{1,2}|紀)-(?:B\d{3}|\d{3,4})[A-Ca-cＡ-Ｃａ-ｃ]?/g) || []).forEach(push);
         return out;
       }
       var mapCtx = null; /* {code, rooms:[parsed…]} */
@@ -8893,7 +8922,14 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           function __weekCur(mi){
             if (!__wkSlots.length || !__wkBase) return false;
             if (__themeMi >= 0 || (__wkSlots.length >= 2 && sessTotal > 0 && sessTotal <= 16)) return mi === __themeMi;
-            var __md = meetingDate(c, mi);
+            /* (bv) 計画の項目数が実際の開催回数より少ない複数曜限科目（例：週3コマで計画28項目）では、
+     meetingDate(mi) の「項目＝開催回」模型だと今週の開催回が計画の範囲外になり「今週」が付かない。
+     項目数が「週のコマ数×13」未満なら項目は週単位の塊とみなし、14週の学期へ按分して判定する。
+     項目数が開催回数とほぼ一致する科目は従来の meetingDate 判定のまま。 */
+  if (__wkSlots.length >= 2 && sessTotal > 16 && sessTotal < __wkSlots.length * 13){
+    return Math.floor(mi * 14 / sessTotal) + 1 === wkNow;
+  }
+  var __md = meetingDate(c, mi);
             if (!__md) return false;
             return Math.floor(Math.round((__md.getTime() - __wkBase.getTime()) / 86400000) / 7) + 1 === wkNow;
           } /* #309の部見出し分離をチームのplanItems描画へ移植（2026-12-06 15:40のチーム同期で planPartSplit 呼び出しが落ちたため復旧。plan-metaにp分類が無い科目は回の文言から部を見出しとして抜き出す）。 */
@@ -27558,6 +27594,36 @@ var FMT = {
 
         /* 科目の共有レビューを読み込み、本体側の __fbSetReviews へ渡す。
            失敗時は null を渡し、本体は端末内表示のままにする。 */
+        /* (bw) 口コミの春・秋統一：タイトル（末尾のA/B・再履修マーカーを除いた形）と
+           教員が一致する科目は同一科目とみなし、兄弟コードの口コミも合わせて返す。
+           保存形式・ドキュメントIDは従来のまま（読み取り側だけの統合）。 */
+        const revCanonBw = (t, isTitle) => {
+          let x = (t || "").replace(/[Ａ-Ｚａ-ｚ０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+          x = x.replace(/[Ⅰ-Ⅹ]/g, (ch) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][ch.charCodeAt(0) - 0x2160]);
+          x = x.replace(/\s+/g, "");
+          if (isTitle) {
+            x = x.replace(/\*+$/, "");
+            let re = "";
+            const mRe = x.match(/[\(（]再[\)）]$|[\(（]再履修者用[\)）]$/);
+            if (mRe) { re = "|再"; x = x.slice(0, x.length - mRe[0].length); }
+            if (/[IVX]+[AB]$/.test(x)) x = x.replace(/([IVX]+)[AB]$/, "$1");
+            else if (/[^A-Za-z][AB]$/.test(x)) x = x.slice(0, -1);
+            x = x + re;
+          }
+          return x;
+        };
+        const revGroupCodesBw = (code, teacher) => {
+          const L = window.__LIGHT || [];
+          const self = L.find((c) => c.code === code);
+          if (!self) return [code];
+          const key = revCanonBw(self.title, true) + "|" + revCanonBw(teacher || self.teacher, false);
+          const codes = [];
+          L.forEach((c) => {
+            if (revCanonBw(c.title, true) + "|" + revCanonBw(c.teacher, false) === key && !codes.includes(c.code)) codes.push(c.code);
+          });
+          return codes.length ? codes : [code];
+        };
+
         window.__fbLoadReviews = async (code, teacher) => {
           const done = (list) => {
             if (typeof window.__fbSetReviews === "function") {
@@ -27566,13 +27632,17 @@ var FMT = {
           };
           if (!window.__fbAccount || !code) { done(null); return; }
           try {
-            const snap = await getDocs(query(collection(db, "reviews"), where("courseCode", "==", code), limit(100)));
-            const list = [];
-            snap.forEach((d) => {
-              const r = revMap(d);
-              if ((r.teacher || "") === (teacher || "")) list.push(r);
-            });
-            list.sort((a, b) => b.ts - a.ts);
+            const codes = revGroupCodesBw(code, teacher);
+            const canonTeacher = revCanonBw(teacher || ((window.__LIGHT || []).find((c) => c.code === code) || {}).teacher, false);
+            const byId = {};
+            for (const cc of codes) {
+              const snap = await getDocs(query(collection(db, "reviews"), where("courseCode", "==", cc), limit(100)));
+              snap.forEach((d) => {
+                const r = revMap(d);
+                if (revCanonBw(r.teacher, false) === canonTeacher && !byId[r.id]) byId[r.id] = r;
+              });
+            }
+            const list = Object.values(byId).sort((a, b) => b.ts - a.ts).slice(0, 200);
             done(list);
           } catch (e) {
             console.warn("レビューの読み込みに失敗しました", e);
