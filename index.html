@@ -3906,6 +3906,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <button class="abar-btn" id="btn-cal" aria-label="学事暦を開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
               <button class="abar-btn" id="btn-ttset" aria-label="時間割の設定を開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
             </div>
+            <div class="tt-weekbar" id="tt-weekbar" role="status" aria-label="今週" hidden></div>
             <div id="announce-banner" hidden></div>
             <div class="next-strip" style="display:none" aria-label="次の授業"><span class="ns-main" id="ns-main"></span><span class="ns-time" id="ns-time"></span><span class="geo-chip" id="geo-chip" role="status" aria-label="現在地：四谷キャンパスにいます" hidden style="display:none"><i aria-hidden="true"></i>四谷キャンパスにいます</span></div>
             <div class="tt-dash" id="tt-week-changes" hidden></div>
@@ -8055,6 +8056,21 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       }
       function renderTT(){
         renderTtDash();
+        /* 週表示（2026-12-07）：今週が学期の第何週かを時間割上部に出す。
+           週数は curWeekFor（学期の授業開始日を第1週の起点とする既存の模型）で数える。
+           日付範囲は時間割が表示している今週の月–土（dateStrForWeekday 基準）。 */
+        var wbEl = document.getElementById("tt-weekbar");
+        if (wbEl){
+          if (TT_TERM && TERM_STARTS[TT_TERM]){
+            var wbWk = curWeekFor(TT_TERM);
+            var wbMon = parseDateStr(dateStrForWeekday(0, 0));
+            var wbEnd = parseDateStr(dateStrForWeekday(TT_SHOW_SAT ? 5 : 4, 0));
+            wbEl.innerHTML = '<span class="tt-week-pill">第' + wbWk + '週</span><span class="tt-week-dates">' + (wbMon.getMonth() + 1) + '/' + wbMon.getDate() + '（' + DAYS[0] + '）–' + (wbEnd.getMonth() + 1) + '/' + wbEnd.getDate() + '（' + DAYS[TT_SHOW_SAT ? 5 : 4] + '）</span>';
+            wbEl.hidden = false;
+          } else {
+            wbEl.hidden = true;
+          }
+        }
         var g = document.getElementById("tt-grid");
         var nowP = periodNow();
         /* 行構成は表示設定に追従させる。グリッド全体の高さは CSS のまま
@@ -8845,9 +8861,42 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         var SESS_LABEL = { a:"出席", l:"遅刻", x:"欠席", c:"休講" };
         var planHtml = (function(){
           var items = planItems(c);
+          var sessTotal = items.filter(function(x){ return x.kind === "s"; }).length;
           var slotsN = offeringSlots(c).length;
           var wkNow = curWeekFor(c.term);
-          var ord = -1; var curPart = null; /* #309の部見出し分離をチームのplanItems描画へ移植（2026-12-06 15:40のチーム同期で planPartSplit 呼び出しが落ちたため復旧。plan-metaにp分類が無い科目は回の文言から部を見出しとして抜き出す）。 */
+          var ord = -1; var curPart = null;
+          /* 今週の回の判定（2026-12-07）：週番号＝回数とは決め打ちせず、学期開始日・
+             その授業の曜日・全学休講日（NO_CLASS_DATES）と冬季休業を除いて、実際に
+             開催される回／週を数える（meetingDate / isClassDay が出席モデルと同じ模型）。
+             ・回ごとの計画（1曜限、または sessTotal>16 の複数曜限）：meetingDate(mi) が
+               curWeekFor の今週に入る回だけを今週とする。
+             ・複数曜限で週テーマ型の計画（sessTotal<=16）：その授業が実際にあった週を
+               学期初めから数え、今週が開催週ならその序数の回を今週とする。丸ごと
+               休講になった週（例：月・水とも全学休講の週）は数えない。
+             ・曜限が無い科目や、今週の開催が無い週には付けない。 */
+          var __wkSlots = offeringSlots(c);
+          var __wkBase = TERM_STARTS[c.term] ? parseDateStr(TERM_STARTS[c.term]) : null;
+          var __themeMi = -1;
+          if (__wkSlots.length >= 2 && sessTotal > 0 && sessTotal <= 16 && __wkBase){
+            var __baseDow = (__wkBase.getDay() + 6) % 7;
+            var __meetWeeks = 0;
+            for (var __w = 1; __w <= wkNow; __w++){
+              var __has = false;
+              for (var __si = 0; __si < __wkSlots.length; __si++){
+                var __off = (__wkSlots[__si].day - __baseDow + 7) % 7;
+                var __d = new Date(__wkBase.getFullYear(), __wkBase.getMonth(), __wkBase.getDate() + (__w - 1) * 7 + __off);
+                if (isClassDay(__d)){ __has = true; break; }
+              }
+              if (__has){ __meetWeeks++; if (__w === wkNow) __themeMi = __meetWeeks - 1; }
+            }
+          }
+          function __weekCur(mi){
+            if (!__wkSlots.length || !__wkBase) return false;
+            if (__themeMi >= 0 || (__wkSlots.length >= 2 && sessTotal > 0 && sessTotal <= 16)) return mi === __themeMi;
+            var __md = meetingDate(c, mi);
+            if (!__md) return false;
+            return Math.floor(Math.round((__md.getTime() - __wkBase.getTime()) / 86400000) / 7) + 1 === wkNow;
+          } /* #309の部見出し分離をチームのplanItems描画へ移植（2026-12-06 15:40のチーム同期で planPartSplit 呼び出しが落ちたため復旧。plan-metaにp分類が無い科目は回の文言から部を見出しとして抜き出す）。 */
           var rows = items.map(function(it){
             if (it.kind === "p"){ var pp0 = planPartSplit(it.topic); curPart = pp0 ? pp0.part : it.topic; return ['<li class="sess plan-part"><span class="wn">部</span><span>' + esc(it.topic) + '</span></li>']; }
             if (it.kind === "n") return ['<li class="sess plan-note"><span class="wn">備考</span><span>' + esc(it.topic) + '</span></li>'];
@@ -8856,8 +8905,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             if (ps){ if (ps.part !== curPart){ curPart = ps.part; extra.push('<li class="sess plan-part"><span>'+esc(ps.head)+'</span></li>'); } if (ps.remain) topic = ps.remain; }
             ord++;
             var mi = ord;
-            var mdRow = slotsN ? meetingDate(c, mi) : null;
-            var cur = mdRow ? (Math.floor((mdRow.getTime() - parseDateStr(TERM_STARTS[c.term]).getTime()) / 6048e5) + 1 === wkNow) : (it.kai === wkNow);
+            var cur = __weekCur(mi);
             var sv = sessState[code][mi] || "";
             var auto = (!sv && geoEnabled && geoPerCourse[code] !== false) ? autoRecordFor(code, mi) : null;
             if (auto){
@@ -8932,7 +8980,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           '</ul>' +
           courseSchedHTML(c) +
           '<div class="panel"><div class="ph">成績評価</div>'+gradHtml+'</div>' +
-          '<div class="panel"><div class="ph">授業計画 <span class="weekpill">第'+curWeekFor(c.term)+'週（目安）</span></div>'+planHtml+
+          '<div class="panel"><div class="ph">授業計画 <span class="weekpill">'+curWeekFor(c.term)+'週目</span></div>'+planHtml+
             (geoAutos.some(function(d){ return d.code===code && geoEnabled && geoPerCourse[code] !== false; }) ? '<p class="src-note" style="margin-top:10px;line-height:1.75"><b>四谷で自動</b>＝四谷キャンパスにいた記録で埋まった回<br>違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
             '<p class="src-note" style="margin-top:8px">この授業は全'+sessionItems(c).length+'回です' + (function(){ var pi = planItems(c); var np = 0, nn = 0; pi.forEach(function(x){ if (x.kind === "p") np++; if (x.kind === "n") nn++; }); var t = ""; if (np) t += "。部の概要" + np + "件"; if (nn) t += (np ? "と" : "。") + "備考" + nn + "件"; if (t) t += "は授業回数に含めていません"; return t; })() + '。進行は休講・補講で前後します。各回をタップすると、その回だけの出欠を記録できます。</p>' + (planConf(c) === 'unresolved' ? '<p class="src-note" style="margin-top:8px">この科目はシラバスの記載形式のため、授業内容と開催回の対応が確定していません。出欠は開催順に記録されます。</p>' : '') + '</div>' +
           (function(){
@@ -28150,6 +28198,7 @@ var FMT = {
           try {
             const IK = "mikata-install-counted-v1";
             if (localStorage.getItem(IK)) return;
+            if (!isNativeApp()) return;
             setDoc(doc(db, "stats", "counters"), { installs: increment(1) }, { merge: true }).then(() => {
               try { localStorage.setItem(IK, "1"); } catch (e) { /* 控えの保存失敗は無視 */ }
             }).catch(() => { /* ルール未対応などでは次回に再試行 */ });
@@ -29084,6 +29133,20 @@ window.__catChip = function(c){
 </style>
 <style id="attmodel-fix">
       #sheet-course .plan li.plan-note{ color:var(--app-sub); cursor:default; }
+</style>
+<style id="weeklabel-fix">
+/* weeklabel-fix (2026-12-07): 「今週は第何週か」を時間割上部に常時表示する。
+   The timetable appbar only showed the semester name, so the current week
+   number (counted by curWeekFor from the term's first class day) was
+   invisible (user report 2026-12-07 17:11). renderTT() fills #tt-weekbar
+   with a claret pill (第N週) + this week's Mon–Sat dates, using the same
+   TERM_STARTS / curWeekFor model the course detail already uses.
+   The bar lives in .tt-fill, so it must be a fixed-height flex child,
+   exactly like the appbar / next-strip / dash blocks. */
+#view-tt .tt-fill .tt-weekbar{ flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:0 2px 7px; }
+#view-tt .tt-weekbar[hidden]{ display:none; }
+#view-tt .tt-week-pill{ background:var(--claret); color:#fff; font-size:12px; font-weight:900; border-radius:999px; padding:2.5px 10px; letter-spacing:.02em; }
+#view-tt .tt-week-dates{ font-size:12px; font-weight:700; color:var(--app-sub); }
 </style>
 </body>
 </html>
