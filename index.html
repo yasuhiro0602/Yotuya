@@ -3906,7 +3906,6 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <button class="abar-btn" id="btn-cal" aria-label="学事暦を開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
               <button class="abar-btn" id="btn-ttset" aria-label="時間割の設定を開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
             </div>
-            <div class="tt-weekbar" id="tt-weekbar" role="status" aria-label="今週" hidden></div>
             <div id="announce-banner" hidden></div>
             <div class="next-strip" style="display:none" aria-label="次の授業"><span class="ns-main" id="ns-main"></span><span class="ns-time" id="ns-time"></span><span class="geo-chip" id="geo-chip" role="status" aria-label="現在地：四谷キャンパスにいます" hidden style="display:none"><i aria-hidden="true"></i>四谷キャンパスにいます</span></div>
             <div class="tt-dash" id="tt-week-changes" hidden></div>
@@ -8056,21 +8055,6 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       }
       function renderTT(){
         renderTtDash();
-        /* 週表示（2026-12-07）：今週が学期の第何週かを時間割上部に出す。
-           週数は curWeekFor（学期の授業開始日を第1週の起点とする既存の模型）で数える。
-           日付範囲は時間割が表示している今週の月–土（dateStrForWeekday 基準）。 */
-        var wbEl = document.getElementById("tt-weekbar");
-        if (wbEl){
-          if (TT_TERM && TERM_STARTS[TT_TERM]){
-            var wbWk = curWeekFor(TT_TERM);
-            var wbMon = parseDateStr(dateStrForWeekday(0, 0));
-            var wbEnd = parseDateStr(dateStrForWeekday(TT_SHOW_SAT ? 5 : 4, 0));
-            wbEl.innerHTML = '<span class="tt-week-pill">第' + wbWk + '週</span><span class="tt-week-dates">' + (wbMon.getMonth() + 1) + '/' + wbMon.getDate() + '（' + DAYS[0] + '）–' + (wbEnd.getMonth() + 1) + '/' + wbEnd.getDate() + '（' + DAYS[TT_SHOW_SAT ? 5 : 4] + '）</span>';
-            wbEl.hidden = false;
-          } else {
-            wbEl.hidden = true;
-          }
-        }
         var g = document.getElementById("tt-grid");
         var nowP = periodNow();
         /* 行構成は表示設定に追従させる。グリッド全体の高さは CSS のまま
@@ -8081,7 +8065,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           rows.push("1fr");
           if (p.n === 2) rows.push("18px");
         });
-        if (TT_SHOW_OD) rows.push("minmax(40px,.42fr)");
+        if (TT_SHOW_OD) rows.push("minmax(72px,.72fr)");
         g.style.gridTemplateRows = rows.join(" ");
         var visDays = TT_SHOW_SAT ? [0,1,2,3,4,5] : [0,1,2,3,4];
         g.style.gridTemplateColumns = "28px repeat(" + visDays.length + ",minmax(0,1fr))";
@@ -25427,7 +25411,7 @@ html, body{ overflow-x:hidden !important; }
   }
 })();
 </script>
-<script id="fitgrid-js">(function(){var queued=false;function fit(){var view=document.querySelector("#view-tt"); if(!view) return;var tt=view.querySelector(".tt"); if(!tt) return;var vr=view.getBoundingClientRect();var tr=tt.getBoundingClientRect();var cur=parseFloat(tt.style.height)||0;var h=Math.round(vr.bottom-tr.top-(view.scrollTop||0));if(h>200 && Math.abs(h-cur)>=1) tt.style.height=h+"px";}function schedule(){ if(queued) return; queued=true;requestAnimationFrame(function(){ queued=false; fit(); }); }function boot(){ fit();var view=document.querySelector("#view-tt");if(view && window.MutationObserver){new MutationObserver(schedule).observe(view,{childList:true,subtree:true,attributes:true,attributeFilter:["style","class"]}); }if(window.ResizeObserver){ var ro=new ResizeObserver(schedule);if(view) ro.observe(view); }setTimeout(fit,300); setTimeout(fit,1200); setTimeout(fit,2500); }if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();window.addEventListener("resize",schedule);window.addEventListener("orientationchange",function(){ setTimeout(fit,350); });})();</script><script id="semsheet-js">(function(){var ROW=46;function setup(){var sheet=null;document.querySelectorAll(".sheet").forEach(function(sh){ if(sh.querySelector(".v2-sem-opt")) sheet=sh; });if(!sheet||sheet.dataset.semReady) return; sheet.dataset.semReady="1";sheet.classList.add("sem-sheet");var xbtn=sheet.querySelector(".sheet-head .xbtn");if(xbtn) xbtn.textContent="キャンセル";var head=sheet.querySelector(".sheet-head");var done=document.createElement("button");done.type="button"; done.className="sem-done"; done.textContent="完了";head.appendChild(done);var opts=Array.prototype.slice.call(sheet.querySelectorAll(".v2-sem-opt"));var data=opts.map(function(o){ var m=(o.textContent||"").match(/(\d{4})年度\s*(春|秋)学期/);return m?{el:o, year:m[1], term:m[2]==="春"?"春学期":"秋学期"}:null; }).filter(Boolean);if(!data.length) return;var years=[]; data.forEach(function(d){ if(years.indexOf(d.year)<0) years.push(d.year); });years.sort();var terms=["春学期","秋学期"];var screen=sheet.querySelector(".screen");var optsBox=opts[0].parentElement; if(optsBox) optsBox.classList.add("sem-opts-hidden");var wrap=document.createElement("div"); wrap.className="sem-wheels";wrap.innerHTML="<div class=\"sem-band\"></div>";function mkWheel(items){ var w=document.createElement("div"); w.className="sem-wheel";var pad=document.createElement("div"); pad.className="wp"; w.appendChild(pad);items.forEach(function(t){ var d=document.createElement("div"); d.className="sem-wi"; d.textContent=t; w.appendChild(d); });var pad2=document.createElement("div"); pad2.className="wp"; w.appendChild(pad2); return w; }var wy=mkWheel(years.map(function(y){ return y+"年"; }));var wt=mkWheel(terms);wrap.appendChild(wy); wrap.appendChild(wt);screen.insertBefore(wrap, screen.firstChild);function selIdx(w){ return Math.max(0, Math.min(w.children.length-3, Math.round(w.scrollTop/ROW))); }function paint(w){ var i=selIdx(w); Array.prototype.forEach.call(w.querySelectorAll(".sem-wi"), function(el, j){ el.classList.toggle("sel", j===i); }); }[wy,wt].forEach(function(w){w.addEventListener("scroll", function(){ requestAnimationFrame(function(){ paint(w); }); }, {passive:true});w.addEventListener("click", function(e){ var it=e.target.closest(".sem-wi"); if(!it) return;var idx=Array.prototype.indexOf.call(w.querySelectorAll(".sem-wi"), it);w.scrollTo({top:idx*ROW, behavior:"smooth"}); });});function parseOpt(o){ var m=(o.textContent||"").match(/(\d{4})年度\s*(春|秋)学期/);return m?{el:o, year:m[1], term:m[2]==="春"?"春学期":"秋学期"}:null; }function current(){ var live=sheet.querySelectorAll(".v2-sem-opt");for(var i=0;i<live.length;i++){ if(live[i].querySelector(".chk")) { var p=parseOpt(live[i]); if(p) return p; } }var last=parseOpt(live[live.length-1]); return last; }function reset(){ var c=current();wy.scrollTop=years.indexOf(c.year)*ROW; wt.scrollTop=terms.indexOf(c.term)*ROW;paint(wy); paint(wt); }new MutationObserver(function(){ if(sheet.classList.contains("on")) setTimeout(reset, 60); }).observe(sheet,{attributes:true,attributeFilter:["class"]});if(sheet.classList.contains("on")) setTimeout(reset, 60); else reset();sheet.addEventListener("click", function(e){ if(e.target===sheet && xbtn) xbtn.click(); });done.addEventListener("click", function(e){ e.stopPropagation();var y=years[selIdx(wy)], t=terms[selIdx(wt)];var cur=current();if(cur && cur.year===y && cur.term===t){ if(xbtn) xbtn.click(); return; }var live=sheet.querySelectorAll(".v2-sem-opt");for(var i=0;i<live.length;i++){ var p=parseOpt(live[i]);if(p && p.year===y && p.term===t){ p.el.click(); return; } }if(xbtn) xbtn.click(); });}if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",setup); else setup();var boot=new MutationObserver(function(){ setup(); if(document.querySelector(".sem-sheet")) boot.disconnect(); });boot.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});})();</script><script id="i18n-en">
+<script id="semsheet-js">(function(){var ROW=46;function setup(){var sheet=null;document.querySelectorAll(".sheet").forEach(function(sh){ if(sh.querySelector(".v2-sem-opt")) sheet=sh; });if(!sheet||sheet.dataset.semReady) return; sheet.dataset.semReady="1";sheet.classList.add("sem-sheet");var xbtn=sheet.querySelector(".sheet-head .xbtn");if(xbtn) xbtn.textContent="キャンセル";var head=sheet.querySelector(".sheet-head");var done=document.createElement("button");done.type="button"; done.className="sem-done"; done.textContent="完了";head.appendChild(done);var opts=Array.prototype.slice.call(sheet.querySelectorAll(".v2-sem-opt"));var data=opts.map(function(o){ var m=(o.textContent||"").match(/(\d{4})年度\s*(春|秋)学期/);return m?{el:o, year:m[1], term:m[2]==="春"?"春学期":"秋学期"}:null; }).filter(Boolean);if(!data.length) return;var years=[]; data.forEach(function(d){ if(years.indexOf(d.year)<0) years.push(d.year); });years.sort();var terms=["春学期","秋学期"];var screen=sheet.querySelector(".screen");var optsBox=opts[0].parentElement; if(optsBox) optsBox.classList.add("sem-opts-hidden");var wrap=document.createElement("div"); wrap.className="sem-wheels";wrap.innerHTML="<div class=\"sem-band\"></div>";function mkWheel(items){ var w=document.createElement("div"); w.className="sem-wheel";var pad=document.createElement("div"); pad.className="wp"; w.appendChild(pad);items.forEach(function(t){ var d=document.createElement("div"); d.className="sem-wi"; d.textContent=t; w.appendChild(d); });var pad2=document.createElement("div"); pad2.className="wp"; w.appendChild(pad2); return w; }var wy=mkWheel(years.map(function(y){ return y+"年"; }));var wt=mkWheel(terms);wrap.appendChild(wy); wrap.appendChild(wt);screen.insertBefore(wrap, screen.firstChild);function selIdx(w){ return Math.max(0, Math.min(w.children.length-3, Math.round(w.scrollTop/ROW))); }function paint(w){ var i=selIdx(w); Array.prototype.forEach.call(w.querySelectorAll(".sem-wi"), function(el, j){ el.classList.toggle("sel", j===i); }); }[wy,wt].forEach(function(w){w.addEventListener("scroll", function(){ requestAnimationFrame(function(){ paint(w); }); }, {passive:true});w.addEventListener("click", function(e){ var it=e.target.closest(".sem-wi"); if(!it) return;var idx=Array.prototype.indexOf.call(w.querySelectorAll(".sem-wi"), it);w.scrollTo({top:idx*ROW, behavior:"smooth"}); });});function parseOpt(o){ var m=(o.textContent||"").match(/(\d{4})年度\s*(春|秋)学期/);return m?{el:o, year:m[1], term:m[2]==="春"?"春学期":"秋学期"}:null; }function current(){ var live=sheet.querySelectorAll(".v2-sem-opt");for(var i=0;i<live.length;i++){ if(live[i].querySelector(".chk")) { var p=parseOpt(live[i]); if(p) return p; } }var last=parseOpt(live[live.length-1]); return last; }function reset(){ var c=current();wy.scrollTop=years.indexOf(c.year)*ROW; wt.scrollTop=terms.indexOf(c.term)*ROW;paint(wy); paint(wt); }new MutationObserver(function(){ if(sheet.classList.contains("on")) setTimeout(reset, 60); }).observe(sheet,{attributes:true,attributeFilter:["class"]});if(sheet.classList.contains("on")) setTimeout(reset, 60); else reset();sheet.addEventListener("click", function(e){ if(e.target===sheet && xbtn) xbtn.click(); });done.addEventListener("click", function(e){ e.stopPropagation();var y=years[selIdx(wy)], t=terms[selIdx(wt)];var cur=current();if(cur && cur.year===y && cur.term===t){ if(xbtn) xbtn.click(); return; }var live=sheet.querySelectorAll(".v2-sem-opt");for(var i=0;i<live.length;i++){ var p=parseOpt(live[i]);if(p && p.year===y && p.term===t){ p.el.click(); return; } }if(xbtn) xbtn.click(); });}if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",setup); else setup();var boot=new MutationObserver(function(){ setup(); if(document.querySelector(".sem-sheet")) boot.disconnect(); });boot.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});})();</script><script id="i18n-en">
 (function(){
   var KEY = 'mikata-lang-v2';
   var lang = 'ja';
@@ -29193,30 +29177,28 @@ window.__catChip = function(c){
    flex-grow/shrink correct it (harness-verified 2026-12-07: stale 300px
    and 900px inline heights both render at the exact fill height).
    Rows/cells/times/オンデマ行 untouched; the tab bar is untouched.
-   Wide-screen max-height caps (780/820px) and the short-screen
-   min-heights still apply, as before. */
+   Wide-screen max-height caps (780/820px) still apply, as before.
+   2026-12-08: the legacy short-screen min-height floor on .tt
+   (540px / 480px) is neutralised inside .tt-fill (min-height:0
+   above). With #fitgrid-js gone it clamped the grid taller than
+   the space left under the appbar/week strips, pushing the grid's
+   last row (オンデマ) underneath the tab bar. */
 #view-tt .tt-fill{ display:flex; flex-direction:column; height:calc(100% + 110px); }
 #view-tt .tt-fill .appbar, #view-tt .tt-fill #announce-banner,
 #view-tt .tt-fill .next-strip, #view-tt .tt-fill .tt-dash,
 #view-tt .tt-fill .credits-bar{ flex:0 0 auto; }
-#view-tt .tt-fill .tt{ flex:1 1 auto; height:auto; }
+#view-tt .tt-fill .tt{ flex:1 1 auto; height:auto; min-height:0; }
+</style>
+<style id="odlabel-fix">
+/* odlabel-fix (2026-12-08): the on-demand rail label goes back to
+   horizontal (user report 2026-12-08: the オンデマ row read as
+   squished). Same values the i18n stylesheet already uses for this
+   label in other languages; overrides only the writing-mode and
+   size of the v17 vertical-rl rule, which stays in place. */
+#view-tt .tt .pl.pl-od b{ writing-mode:horizontal-tb; font-size:7px; font-weight:800; letter-spacing:-.02em; line-height:1.3; text-align:center; white-space:normal; overflow-wrap:break-word; }
 </style>
 <style id="attmodel-fix">
       #sheet-course .plan li.plan-note{ color:var(--app-sub); cursor:default; }
-</style>
-<style id="weeklabel-fix">
-/* weeklabel-fix (2026-12-07): 「今週は第何週か」を時間割上部に常時表示する。
-   The timetable appbar only showed the semester name, so the current week
-   number (counted by curWeekFor from the term's first class day) was
-   invisible (user report 2026-12-07 17:11). renderTT() fills #tt-weekbar
-   with a claret pill (第N週) + this week's Mon–Sat dates, using the same
-   TERM_STARTS / curWeekFor model the course detail already uses.
-   The bar lives in .tt-fill, so it must be a fixed-height flex child,
-   exactly like the appbar / next-strip / dash blocks. */
-#view-tt .tt-fill .tt-weekbar{ flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:0 2px 7px; }
-#view-tt .tt-weekbar[hidden]{ display:none; }
-#view-tt .tt-week-pill{ background:var(--claret); color:#fff; font-size:12px; font-weight:900; border-radius:999px; padding:2.5px 10px; letter-spacing:.02em; }
-#view-tt .tt-week-dates{ font-size:12px; font-weight:700; color:var(--app-sub); }
 </style>
 </body>
 </html>
