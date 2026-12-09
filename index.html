@@ -33,7 +33,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" />
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
     <script>(function(){try{var m=localStorage.getItem("mikata-appearance");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-appearance",m);}window.__appearanceMode=(m==="dark"||m==="light")?m:"system";}catch(e){window.__appearanceMode="system";}})();</script>
     <style id="critical-bg">html,body{background:#450c16}</style>
     <style id="app-splash-style">
@@ -3876,6 +3875,16 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
 .ical-meta{ font-size:11.5px; color:#999; margin:8px 0 0; }
 .ical-msg{ font-size:12px; line-height:1.6; color:#555; margin:6px 0 0; }
 .tk2-ical-badge{ display:inline-block; font-size:10px; font-weight:700; color:#fff; background:#2e7d5b; border-radius:6px; padding:1px 6px; margin-left:6px; vertical-align:1px; }
+.ical-getbtn{ display:inline-block; margin:0 0 10px; padding:9px 14px; border:1px solid var(--claret,#7a1f2b); border-radius:999px; color:var(--claret,#7a1f2b); font-size:12.5px; font-weight:700; text-decoration:none; }
+.ical-linked{ display:none; }
+.ical-card.linked .ical-linked{ display:block; }
+.ical-card.linked .ical-unlinked{ display:none; }
+.ical-btns.small{ margin-top:8px; }
+.ical-btns.small .ical-btn{ padding:6px 12px; font-size:12px; }
+.ical-help{ margin-top:10px; }
+.ical-help summary{ font-size:12px; font-weight:700; color:#888; cursor:pointer; padding:2px 0; }
+.ical-help .ical-steps{ margin-top:8px; }
+.ical-note{ font-size:12px; line-height:1.7; color:#666; margin:0; }
 </style>
 </head>
   <body>
@@ -4956,21 +4965,46 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                         <div class="ical-card" id="ical-card">
               <button type="button" class="ical-head" id="ical-toggle" aria-expanded="false">カレンダー連携（Moodleなど）<span class="ical-state" id="ical-state">未設定</span><span class="ical-chev" aria-hidden="true">›</span></button>
               <div class="ical-body" id="ical-body" hidden>
-                <p class="ical-desc">Moodleの「カレンダーエクスポート」で発行されるURLを貼ると、課題の締切が自動で取り込まれます。IDやパスワードは不要で、URLはこの端末の中だけに保存されます（サーバーには送られません）。手入力の課題はそのまま残ります。</p>
-                <ol class="ical-steps">
-                  <li><a href="https://moodle2026.cc.sophia.ac.jp/calendar/export.php" target="_blank" rel="noopener">Moodleのカレンダーエクスポート画面を開く</a>（ログイン画面が出たら、そのままログインしてください）</li>
-                  <li>「すべてのイベント」と期間を選んで「カレンダーURLを取得」</li>
-                  <li>表示されたURLをコピーして、下に貼り付ける</li>
-                </ol>
-                <input type="url" id="ical-url" placeholder="https://moodle2026.cc.sophia.ac.jp/calendar/export_execute.php?…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="カレンダーエクスポートURL" />
-                <div class="ical-btns">
-                  <button type="button" class="ical-btn main" id="ical-save">保存して取り込む</button>
-                  <button type="button" class="ical-btn" id="ical-refresh" hidden>今すぐ更新</button>
-                  <button type="button" class="ical-btn danger" id="ical-remove" hidden>連携を解除</button>
+                <div class="ical-unlinked">
+                  <p class="ical-desc">MoodleのURLを貼ると、課題の締切が自動で取り込まれます。</p>
+                  <a class="ical-getbtn" href="https://moodle2026.cc.sophia.ac.jp/calendar/export.php" target="_blank" rel="noopener">MoodleでURLを取得する</a>
+                  <input type="url" id="ical-url" placeholder="https://moodle2026.cc.sophia.ac.jp/calendar/export_execute.php?…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="カレンダーエクスポートURL" />
+                  <div class="ical-btns">
+                    <button type="button" class="ical-btn main" id="ical-save">保存して取り込む</button>
+                  </div>
                 </div>
-                <p class="ical-meta" id="ical-meta"></p>
+                <div class="ical-linked">
+                  <p class="ical-meta" id="ical-meta"></p>
+                  <div class="ical-btns small">
+                    <button type="button" class="ical-btn" id="ical-refresh" hidden>今すぐ更新</button>
+                    <button type="button" class="ical-btn danger" id="ical-remove" hidden>連携を解除</button>
+                  </div>
+                </div>
                 <p class="ical-msg" id="ical-msg" aria-live="polite"></p>
+                <details class="ical-help">
+                  <summary>やり方・注意を見る</summary>
+                  <ol class="ical-steps">
+                    <li><a href="https://moodle2026.cc.sophia.ac.jp/calendar/export.php" target="_blank" rel="noopener">Moodleのカレンダーエクスポート画面を開く</a>（ログイン画面が出たら、そのままログインしてください）</li>
+                    <li>「すべてのイベント」と期間を選んで「カレンダーURLを取得」</li>
+                    <li>表示されたURLをコピーして、上に貼り付ける</li>
+                  </ol>
+                  <p class="ical-note">IDやパスワードは不要です。URLはこの端末の中だけに保存され、サーバーには送られません。手入力の課題はそのまま残ります。</p>
+                </details>
               </div>
+            </div>
+                        <style id="trem-style">
+.trem-card{ margin:0 2px 12px; border:1px solid #e7e1ea; border-radius:14px; background:var(--card,#fff); padding:12px 14px; }
+.trem-row{ display:flex; align-items:center; gap:10px; font-size:13.5px; font-weight:700; color:var(--app-ink,#333); }
+.trem-row .sw{ margin-left:auto; }
+.trem-sub{ display:block; font-size:11.5px; font-weight:600; color:var(--app-sub,#888); margin-top:2px; }
+.trem-note{ font-size:11.5px; color:#999; line-height:1.6; margin:8px 0 0; }
+</style>
+            <div class="trem-card" id="trem-card">
+              <div class="trem-row">
+                <span>締切リマインド<span class="trem-sub">すべての課題を、締切の前日と当日に通知します</span></span>
+                <span class="sw"><button type="button" class="switch" id="trem-switch" role="switch" aria-checked="false" aria-label="締切リマインド"></button></span>
+              </div>
+              <p class="trem-note" id="trem-note">通知はこの端末の中だけで予約されます（サーバーへの送信はありません）。アプリ版でのみ届きます。</p>
             </div>
             <div id="task-list"></div>
             <button type="button" class="task-done-toggle" id="task-history-open">課題の履歴</button>
@@ -6633,27 +6667,53 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     <script id="tt-snap-boot">
 /* 起動高速化（2026-12-09）：前回表示した時間割のスナップショットを、
    重いスクリプト群より先に #tt-grid へ描く。対象は端末内に保存された
-   本人の時間割だけ（Firebase 永続セッションの uid でキーを引き、
-   未ログイン時はゲスト用キーのみ）。実データの復元・再描画が終われば
+   本人の時間割だけ（Firebase 永続セッションの uid でキーを引く。
+   未ログイン時は描かない）。実データの復元・再描画が終われば
    そちらに置き換わる。スナップショットが無ければ何もしない。 */
 (function(){
   try {
     var uid = null, sawAuth = false;
-    for (var i = 0; i < localStorage.length; i++){
-      var k = localStorage.key(i);
-      if (k && k.indexOf("firebase:authUser:") === 0){
-        sawAuth = true;
-        try { var u = JSON.parse(localStorage.getItem(k) || "{}"); if (u && u.uid) { uid = u.uid; break; } } catch (e) {}
+    /* 実機監査（2026-12-09）：認証ハンドラが前回セッションで控えた
+       自前の uid マーカーを最優先で読む。SDK の永続化形式
+       （firebase:authUser:*）が将来変わってもスナップショットを
+       引けるようにするための保険。マーカーが無い場合（この版の
+       初回起動など）だけ従来の走査へ落とす。 */
+    try { uid = localStorage.getItem("mikata-auth-uid-v1") || null; } catch (e) { uid = null; }
+    if (!uid) {
+      for (var i = 0; i < localStorage.length; i++){
+        var k = localStorage.key(i);
+        if (k && k.indexOf("firebase:authUser:") === 0){
+          sawAuth = true;
+          try { var u = JSON.parse(localStorage.getItem(k) || "{}"); if (u && u.uid) { uid = u.uid; break; } } catch (e) {}
+        }
       }
     }
+    /* プライバシー修正（2026-12-09）：スナップショットはログイン中
+       アカウントのキーからだけ描く。ゲスト用キーは描かず、旧仕様の
+       残骸があれば消去だけする（次回以降は保存もされない）。 */
+    try { localStorage.removeItem("mikata-ttsnap-v1"); } catch (e) {}
     var key = null;
     if (uid) key = "mikata-ttsnap-v1::" + uid;
-    else if (!sawAuth) key = "mikata-ttsnap-v1";
     if (!key) return;
     var raw = localStorage.getItem(key);
     if (!raw) return;
     var snap = JSON.parse(raw);
     if (!snap || !snap.html) return;
+    /* 週の一致チェック（2026-12-09 実機監査）：スナップショットには
+       保存した週の日付と、その週の休講/教室変更バッジが含まれる。
+       違う週に開くと実描画と食い違い、起動直後に表示が変わる。
+       週が違う・週情報が無い（旧形式の）スナップショットは描かず、
+       消去する（このセッションの実描画から作り直される）。 */
+    var wkNow = (function(){
+      var t = new Date();
+      var mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
+      function p2(n){ return (n < 10 ? "0" : "") + n; }
+      return mon.getFullYear() + "-" + p2(mon.getMonth() + 1) + "-" + p2(mon.getDate());
+    })();
+    if (!snap.wk || snap.wk !== wkNow) {
+      try { localStorage.removeItem(key); } catch (e) {}
+      return;
+    }
     var g = document.getElementById("tt-grid");
     if (!g) return;
     function applySnap(){
@@ -6690,6 +6750,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     var mo = new MutationObserver(function(){
       if (done || window.__ttSnapApplying) return;
       if (sameCodes(codesNow(), window.__ttSnapCodes)) { lift(); return; }
+      /* 認証が解決済みなら、その描画は確定した実データとして扱い、
+         スナップショットで上書きしない。従来は解除判定が 50ms
+         ポーリングだけだったため、マイクロタスクで動くこの監視が
+         先に発火し、確定した時間割（一部の科目集合への差し戻しに
+         見える）をスナップショットで踏み潰していた。 */
+      if (window.__ttSnapUid && window.__fsUid === window.__ttSnapUid) { lift(); return; }
+      if (typeof window.__fbAccount !== "undefined") { lift(); return; }
       window.__ttSnapApplying = true;
       applySnap();
       window.__ttSnapApplying = false;
@@ -6705,6 +6772,11 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
   } catch (e) {}
 })();
 </script>
+<!-- 起動高速化（2026-12-09 実機監査）：Sortable は元は <head> で
+     パースを止めていた。tt-snap-boot より後・本体スクリプトより前の
+     この位置なら、回線が遅くてもスプラッシュとスナップショットが
+     先に描け、本体からの利用順序も変わらない。 -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script src="courses-light.js"></script>
     <script>
       /* ---------- 管理者バッジ（第32弾） ----------
@@ -11388,6 +11460,44 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           body: "締切は " + fmtDueFull(occMs) + " です"
         };
       }
+      /* ---------- 締切リマインド（全課題・前日＋当日）2026-12-09 ----------
+         利用者が課題タブのスイッチで ON にしたときだけ、全ての未完了課題
+         （手入力・iCal連携とも）に「前日」と「当日」の2件のローカル通知を
+         端末内だけで予約する。サーバー送信は一切しない（プッシュ全廃のまま）。
+         既存の課題ごとリマインド（remindKind）とは別系統で、通知IDの
+         オフセット帯（50000〜99999）を分けて衝突を避ける。予約・取消は
+         既存の reconcile（syncTaskNotifs / taskNotifReg）に相乗りするため、
+         追加・編集・削除・完了の各同期点に自動で追随する。
+         発火時刻：締切に時刻がある課題は 前日＝締切の24時間前、当日＝
+         締切の3時間前。締切が 23:59 の課題は「その日中」が締切という
+         このアプリの慣例（新規課題の既定時刻・iCal の日付のみ取込は
+         23:59 になる）として日付のみ扱いにし、前日＝前日の21:00、
+         当日＝当日の9:00 とする。発火時刻が過去のものは予約しない。 */
+      var TASK_REMIND_ALL_KEY = "mikata-taskremindall-v1";
+      function taskRemindAllKey(){ return __fsUid ? TASK_REMIND_ALL_KEY + "::" + __fsUid : TASK_REMIND_ALL_KEY; }
+      function taskRemindAllOn(){
+        try { return localStorage.getItem(taskRemindAllKey()) === "1"; } catch (e) { return false; }
+      }
+      function taskRemindAllSet(on){
+        try {
+          if (on) localStorage.setItem(taskRemindAllKey(), "1");
+          else localStorage.removeItem(taskRemindAllKey());
+        } catch (e) {}
+      }
+      function taskRemindAllId(taskId, occDs, kind){
+        var days = Math.round(parseDateStr(occDs).getTime() / 86400000);
+        return taskId * 100000 + 50000 + ((days * 2 + kind) % 50000);
+      }
+      function taskRemindAllFires(dueMs){
+        var d = new Date(dueMs);
+        if (d.getHours() === 23 && d.getMinutes() === 59){
+          return [
+            new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 21, 0).getTime(),
+            new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0).getTime()
+          ];
+        }
+        return [dueMs - 24 * 3600000, dueMs - 3 * 3600000];
+      }
       function taskNotifDesired(){
         var out = {};
         var now = Date.now();
@@ -11401,6 +11511,19 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           var txt = taskNotifText(t, occMs);
           out[taskNotifId(t.id, occDs)] = { fireMs: fire, title: txt.title, body: txt.body, taskId: t.id, occDs: occDs };
         });
+        if (taskRemindAllOn()){
+          tasks.forEach(function(t){
+            if (t.done) return;
+            var occMs = taskEffDue(t);
+            if (!(occMs > now)) return;
+            var occDs = dateStrOf(new Date(occMs));
+            var txt = taskNotifText(t, occMs);
+            taskRemindAllFires(occMs).forEach(function(fire, kind){
+              if (fire <= now) return; /* 過去の発火時刻は予約しない */
+              out[taskRemindAllId(t.id, occDs, kind)] = { fireMs: fire, title: txt.title, body: txt.body, taskId: t.id, occDs: occDs };
+            });
+          });
+        }
         return out;
       }
       function nativeNotifPlugin(){
@@ -11465,6 +11588,51 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           }
         } catch (e) {}
       }
+      /* 締切リマインドのスイッチ（課題タブ）。既定は OFF。ON にする操作の
+         中でのみ通知許可を求め、拒否されたら ON にせず理由を注記する。
+         Web（プラグイン無し）では端末内予約が動かないため、設定の保存
+         だけ行い、届くのはアプリ版のみであることを注記で伝える。 */
+      var TASK_REMIND_NOTE_DEFAULT = "通知はこの端末の中だけで予約されます（サーバーへの送信はありません）。アプリ版でのみ届きます。";
+      function taskRemindSyncUi(){
+        var sw = document.getElementById("trem-switch");
+        if (sw) sw.setAttribute("aria-checked", taskRemindAllOn() ? "true" : "false");
+      }
+      function taskRemindNote(msg){
+        var el = document.getElementById("trem-note");
+        if (el && msg) el.textContent = msg;
+      }
+      (function(){
+        var sw = document.getElementById("trem-switch");
+        if (!sw) return;
+        sw.addEventListener("click", function(){
+          if (taskRemindAllOn()){
+            taskRemindAllSet(false);
+            taskRemindSyncUi();
+            syncTaskNotifs(); /* reconcile が全課題リマインドだけを取り消す */
+            return;
+          }
+          var plugin = nativeNotifPlugin();
+          if (!plugin){
+            taskRemindAllSet(true);
+            taskRemindSyncUi();
+            return;
+          }
+          if (typeof plugin.requestPermissions !== "function"){ taskRemindSyncUi(); return; }
+          plugin.requestPermissions().then(function(st){
+            if (st && st.display === "granted"){
+              taskRemindAllSet(true);
+              taskRemindSyncUi();
+              taskRemindNote(TASK_REMIND_NOTE_DEFAULT);
+              syncTaskNotifs();
+            } else {
+              taskRemindAllSet(false);
+              taskRemindSyncUi();
+              taskRemindNote("通知が許可されなかったため、リマインドはオフのままです。端末の設定でこのアプリの通知を許可すると使えます。");
+            }
+          }, function(){ taskRemindSyncUi(); });
+        });
+        taskRemindSyncUi();
+      })();
       /* Web フォールバック：開いている間だけ、30秒ごとに締切リマインドを
          チェックして Notification API で鳴らす。発火済みキーは端末に
          保存し、再起動で古いものを再送しない（対象は過去24時間以内だけ） */
@@ -11882,7 +12050,9 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          share）で決まる。友だちシートでは相手の週間時間割グリッドを、
          自分の時間割と同じ見た目で出す。 */
       var shareMaster = true;      /* 自分の時間割を共有する（全体。第28弾：既定オン。明示的にオフにした場合だけ shareUserSet とセットで尊重する） */
-      var shareUserSet = false;    /* 共有（全体／友達ごと）を自分で切り替えた記録があるか（第28弾） */
+      var shareUserSet = false;
+      var friendsLoaded = false;   /* 友だちリストが連携側から1回でも届いたか */
+      var friendsLoadFailed = false; /* 直近の友だちリスト読込が失敗したか（連携側が __fbFriendsLoadFailed で知らせる） */    /* 共有（全体／友達ごと）を自分で切り替えた記録があるか（第28弾） */
       var FRIENDS = [];
       function friendById(id){ for (var i = 0; i < FRIENDS.length; i++) if (FRIENDS[i].id === id) return FRIENDS[i]; return null; }
       /* 友だちごとの共有の実効値（第28弾）：明示設定（shareSet）が
@@ -11972,10 +12142,19 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       }
       function renderShareUI(){
         var masterBtn = document.getElementById("share-master");
-        if (masterBtn) masterBtn.disabled = !FRIENDS.length; masterBtn.setAttribute("aria-checked", (shareMaster && FRIENDS.length) ? "true" : "false");
+        /* 友だちリストが空でもスイッチは無効化しない（読込失敗のたびに
+           「押しても何も起きない」スイッチになる事故の修正）。空の理由は
+           下のノートに表示し、タップで読み込み直せるようにする。 */
+        if (masterBtn){ masterBtn.disabled = false; masterBtn.setAttribute("aria-checked", shareMaster ? "true" : "false"); }
         var masterNote = document.getElementById("share-master-note");
         if (masterNote){
-          masterNote.textContent = !FRIENDS.length ? "友だちができると、時間割の共有を使えるようになります。" : (shareMaster
+          masterNote.textContent = !FRIENDS.length
+            ? (friendsLoadFailed
+              ? "友だちリストの読み込みに失敗しました。通信環境を確認して、スイッチを押すと読み込み直します。"
+              : (!friendsLoaded && window.__fbAccount
+                ? "友だちリストを読み込めていません。スイッチを押すと読み込み直します。"
+                : "友だちができると、時間割の共有を使えるようになります。"))
+            : (shareMaster
             ? "共有はオンです。友達ごとに「共有する／しない」は、友だちの行を開いた先の画面で一人ずつ切り替えられます。"
             : "いまは共有オフです。どの友達にも、あなたの時間割は表示されません。");
         }
@@ -12061,7 +12240,18 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         }
       }
       var shareMasterBtn = document.getElementById("share-master");
-      if (shareMasterBtn) shareMasterBtn.addEventListener("click", function(){ if (!FRIENDS.length) return; shareMaster = !shareMaster; shareUserSet = true; renderShareUI(); __save(); });
+      if (shareMasterBtn) shareMasterBtn.addEventListener("click", function(){
+        if (!FRIENDS.length){
+          /* 友だちが居ない／読み込めていないときに無言で何もしない、をやめる。
+             理由をトーストで見せ、ログイン中なら読み込み直す。 */
+          if (!window.__fbAccount){ showSylToast("ログインすると、時間割の共有を使えます"); return; }
+          showSylToast("友だちリストを読み込み直しています…");
+          if (typeof window.__fbRefreshFriends === "function"){ try { window.__fbRefreshFriends(); } catch (e) {} }
+          renderShareUI();
+          return;
+        }
+        shareMaster = !shareMaster; shareUserSet = true; renderShareUI(); __save();
+      });
       document.querySelectorAll("[data-share-friend]").forEach(function(b){
         b.addEventListener("click", function(){
           var f = friendById(b.getAttribute("data-share-friend"));
@@ -12870,7 +13060,12 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           });
         });
       }
+      /* 連携側が友だちリストの読込に失敗したときに呼ぶ受け口。
+         共有スイッチを無言で無効化せず、理由表示＋再試行に使う。 */
+      window.__fbFriendsLoadFailed = function(){ friendsLoadFailed = true; renderShareUI(); };
       window.__fbSetFriends = function(list){
+        if (list === null){ friendsLoaded = false; friendsLoadFailed = false; }
+        else { friendsLoaded = true; friendsLoadFailed = false; }
         var card = document.getElementById("friend-list-card");
         if (list === null){
           FRIENDS.length = 0;
@@ -14695,6 +14890,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (meta) meta.textContent = (cfg.url && cfg.last) ? "最終更新：" + (new Date(cfg.last).getMonth() + 1) + "月" + new Date(cfg.last).getDate() + "日 " + pad2(new Date(cfg.last).getHours()) + ":" + pad2(new Date(cfg.last).getMinutes()) : "";
         var rf = document.getElementById("ical-refresh"); if (rf) rf.hidden = !cfg.url;
         var rm = document.getElementById("ical-remove"); if (rm) rm.hidden = !cfg.url;
+        var card = document.getElementById("ical-card"); if (card) card.classList.toggle("linked", !!cfg.url);
       }
       function icalRefresh(manual){
         var cfg = icalLoadCfg();
@@ -14710,7 +14906,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           cfg.last = Date.now();
           icalSaveCfg(cfg);
           if (typeof __save === "function") __save();
-          renderTasks(); refreshSched();
+          renderTasks(); refreshSched(); syncTaskNotifs();
           if (manual) icalSetMsg(n ? n + "件の締切を取り込みました。" : "締切イベントは見つかりませんでした。エクスポートの期間やURLを確認してください。");
         }).catch(function(){
           if (manual) icalSetMsg("取得できませんでした。URLが正しいか、通信環境を確認してください。Web版ではブラウザの制限で取得できないことがあります。その場合はアプリ版でお試しください。");
@@ -14757,7 +14953,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           icalSaveCfg({ url: "", last: 0 });
           tasks = tasks.filter(function(t){ return t.src !== "ical"; });
           if (typeof __save === "function") __save();
-          renderTasks(); refreshSched();
+          renderTasks(); refreshSched(); syncTaskNotifs();
           icalSetMsg("連携を解除しました（連携で取り込んだ課題は削除しました。手入力の課題はそのまま残っています）。");
           icalSyncUi();
         });
@@ -14922,7 +15118,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (id === "view-day"){ if (dayMode === "month") renderMonth(); else { dayNeedScroll = true; renderDay(); } }
         if (id === "view-map") mapGeoOnOpen();
         if (id === "view-syl"){ try { renderSyl(); } catch(e){} }
-        if (id === "view-task"){ try { icalOnTaskViewOpen(); } catch(e){} }
+        if (id === "view-task"){ try { icalOnTaskViewOpen(); } catch(e){} try { taskRemindSyncUi(); } catch(e){} }
         layoutTabPill();
       }
       document.querySelectorAll(".tabbar button").forEach(function(b){
@@ -17994,6 +18190,12 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             /* 第27弾：ゲスト時代の実データを引き継いだ場合は、その保存を
                「今」として記録し、古いクラウド状態に上書きされないようにする */
             if (base) { try { localStorage.setItem(target + "::savedAt", String(Date.now())); } catch (e) {} }
+            /* 実機監査（2026-12-09）：移行直後の端末状態は時間割が空
+               （intt/placed を引き継がないため）。このセッションの
+               初回プルでは、クラウドに時間割があれば時刻比較より
+               優先して取り込む（空の端末状態が完全なクラウドを
+               押し潰す競合の防止）。syncStatePull がこの旗を見る。 */
+            if (base) window.__fsMigratedGuest = true;
             /* 時間割はアカウントごとに分けるため、ゲストの intt は引き継がない */
           }
           if (!localStorage.getItem(target) && __factoryStr) localStorage.setItem(target, __factoryStr);
@@ -18124,9 +18326,29 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       function __syncSchedulePush(){
         if (!__fsUid || !__syncSt) return;
         if (typeof window.__fbPushState !== "function") return;
+        /* 初回プルが終わるまでは送信しない（2026-12-09 実機監査）：
+           ログイン直後の端末状態は「種」や移行直後の部分状態の
+           ことがあり、それを先に送るとクラウド側の完全な状態を
+           上書きし、直後のプルでその部分状態が正として戻って
+           くる（起動のたびに科目が減って見える競合の原因）。
+           ゲートは連携モジュールがセッション開始時に閉じ、初回
+           プルの全経路で開ける。プル自体が来ない異常時の保険
+           として、閉じてから120秒で自動的に開ける。 */
+        if (!window.__syncPullDone) {
+          if (!__syncSt.gateSince) __syncSt.gateSince = Date.now();
+          if (Date.now() - __syncSt.gateSince < 120000) {
+            if (__syncSt.timer) return;
+            __syncSt.timer = setTimeout(function(){ __syncSt.timer = null; __syncSchedulePush(); }, 1500);
+            return;
+          }
+        }
+        __syncSt.gateSince = 0;
         if (__syncSt.timer) return;
         __syncSt.timer = setTimeout(function(){
           __syncSt.timer = null;
+          /* 発火時点でもゲートを確認する（予約後にログインし直した
+             場合など、予約した push がプルより先に走らないように） */
+          if (!window.__syncPullDone && __syncSt.gateSince && Date.now() - __syncSt.gateSince < 120000) { __syncSchedulePush(); return; }
           try {
             var ex = window.__stateExport();
             if (!ex || !ex.fullstate) return;
@@ -27209,6 +27431,10 @@ var FMT = {
       const setLoginStatus = (msg) => { if (loginStatus) loginStatus.textContent = msg || ""; };
 
       let auth = null;
+      /* 起動時競合の防止（2026-12-09 実機監査）：このセッションの初回
+         プルが終わるまで、本体側のクラウド送信ゲートは閉じた状態から
+         始める（開けるのは syncStatePull の全経路）。 */
+      window.__syncPullDone = false;
       let db = null;
       try {
         const app = initializeApp(firebaseConfig);
@@ -27819,12 +28045,15 @@ var FMT = {
         try {
           const friends = await loadFriends(acct.uid);
           if (typeof window.__fbSetFriends === "function") window.__fbSetFriends(friends);
-        } catch (e) { console.warn("友だちリストの読み込みに失敗しました", e); }
+        } catch (e) { console.warn("友だちリストの読み込みに失敗しました", e); if (typeof window.__fbFriendsLoadFailed === "function") { try { window.__fbFriendsLoadFailed(); } catch (e2) {} } }
         try {
           const req = await loadRequests(acct.uid);
           if (typeof window.__fbSetRequests === "function") window.__fbSetRequests(req.received, req.sent);
         } catch (e) { console.warn("申請リストの読み込みに失敗しました", e); }
       }
+
+      /* 本体側（共有スイッチのタップ）から友だちリストを読み直す受け口 */
+      window.__fbRefreshFriends = () => { refreshFriendsAndRequests(); };
 
       if (auth && db) {
         window.__fbSearchUsers = (rawQ, normQ) => searchUsers(rawQ, normQ);
@@ -28445,17 +28674,34 @@ var FMT = {
         const syncStatePull = async (user) => {
           try {
             const snap = await getDoc(doc(db, "users", user.uid, "private", "state"));
-            if (!snap.exists()) return false;
+            if (!snap.exists()) { window.__syncPullDone = true; return false; }
             const v = snap.data() || {};
-            if (!v.fullstate || typeof v.updatedAt !== "number") return false;
+            if (!v.fullstate || typeof v.updatedAt !== "number") { window.__syncPullDone = true; return false; }
             const localAt = (typeof window.__stateSavedAt === "function") ? window.__stateSavedAt() : 0;
-            if (v.updatedAt > localAt && typeof window.__stateImport === "function") {
+            /* 実機監査（2026-12-09）：ゲスト移行直後の端末は時間割が
+               空で savedAt だけが新しいため、時刻比較では完全な
+               クラウド時間割を取り込めず、その後の送信でクラウドを
+               空に上書きしてしまう。移行セッションに限り、端末の
+               時間割が空でクラウドに時間割があれば時刻によらず
+               取り込む。 */
+            let takeCloud = v.updatedAt > localAt;
+            if (!takeCloud && window.__fsMigratedGuest && typeof window.__stateExport === "function") {
+              try {
+                const cnt = (s) => { try { const o = JSON.parse(s || "{}"); return o && o.placed ? Object.keys(o.placed).length : 0; } catch (e) { return 0; } };
+                const ex = window.__stateExport();
+                if (ex && cnt(ex.fullstate) === 0 && cnt(v.fullstate) > 0) takeCloud = true;
+              } catch (e) { /* 判定できなければ従来の時刻比較どおり */ }
+            }
+            if (takeCloud && typeof window.__stateImport === "function") {
               window.__stateImport(v.fullstate, (typeof v.intt === "string") ? v.intt : null, v.updatedAt, (typeof v.regplan === "string") ? v.regplan : null);
+              window.__syncPullDone = true;
               return true;
             }
+            window.__syncPullDone = true;
             return false;
           } catch (e) {
             console.warn("状態のクラウド同期（受信）に失敗しました", e);
+            window.__syncPullDone = true;
             return false;
           }
         };
@@ -29110,6 +29356,10 @@ var FMT = {
             if (typeof window.__fsSetAccount === "function") {
               try { window.__fsSetAccount(null); } catch (e) { /* 保存先の切替失敗を連携側に伝播させない */ }
             }
+            /* 起動高速化（2026-12-09 実機監査）：ログアウト時は uid
+               マーカーも消す（スナップショット本体は tt-snap-save
+               側が認証 null 遷移で全消去する）。 */
+            try { localStorage.removeItem("mikata-auth-uid-v1"); } catch (e) { /* マーカー消去の失敗を連携側に伝播させない */ }
             /* 第35弾：ログアウト時はお知らせバナーも消す */
             if (typeof window.__fbSetAnnounce === "function") {
               try { window.__fbSetAnnounce(null); } catch (e) { /* バナーの後片付けの失敗を連携側に伝播させない */ }
@@ -29124,6 +29374,11 @@ var FMT = {
           if (typeof window.__fsSetAccount === "function") {
             try { window.__fsSetAccount(user.uid); } catch (e) { /* 保存先の切替失敗を連携側に伝播させない */ }
           }
+          /* 起動高速化（2026-12-09 実機監査）：次回起動のスナップショット
+             参照用に uid だけを端末内へ控える（トークン類は含めない）。
+             SDK の永続化形式に依存せず tt-snap-boot が同期で引ける。 */
+          try { localStorage.setItem("mikata-auth-uid-v1", user.uid); } catch (e) { /* マーカー保存の失敗を連携側に伝播させない */ }
+          window.__syncPullDone = false; /* このログインの初回プルが終わるまで本体側の送信ゲートを閉じる */
           try {
             const data = await ensureUserDoc(user);
             applyLoggedIn(user, data);
@@ -29148,6 +29403,7 @@ var FMT = {
             console.warn("友だちリストの読み込みに失敗しました", e);
             const note = el("fb-acct-note");
             if (note) note.textContent = "友だちリストの読み込みに失敗しました。通信環境を確認してください。";
+            if (typeof window.__fbFriendsLoadFailed === "function") { try { window.__fbFriendsLoadFailed(); } catch (e2) {} }
           }
           /* 届いた申請と申請中マーカーを読み込んで、アプリ側に渡す */
           try {
@@ -29335,11 +29591,22 @@ var FMT = {
 <script id="tt-snap-save">
 /* 起動高速化（2026-12-09）：時間割グリッドが描画されるたびに、その HTML を
    次回起動のスナップショットとして端末内に保存する（アカウント別キー）。
-   起動直後の保護中（スナップショット表示中）は保存しない。 */
+   起動直後の保護中（スナップショット表示中）は保存しない。
+   プライバシー修正（2026-12-09）：保存はログイン中アカウントのキー
+   だけに行い、ログアウト（認証 null 遷移）時は全キーを消す。 */
 (function(){
   var g = document.getElementById('tt-grid');
   if (!g) return;
   var timer = null;
+  /* 本編 renderTT の dateStrForWeekday と同じ週キー（月曜始まりの
+     YYYY-MM-DD）。スナップショットはその週の日付と、その週の
+     休講/教室変更バッジを含むため、週が変われば中身も変わる。 */
+  function weekKeyNow(){
+    var t = new Date();
+    var mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7));
+    function p2(n){ return (n < 10 ? "0" : "") + n; }
+    return mon.getFullYear() + "-" + p2(mon.getMonth() + 1) + "-" + p2(mon.getDate());
+  }
   function write(){
     timer = null;
     try {
@@ -29351,8 +29618,16 @@ var FMT = {
       var codes = [];
       for (var i = 0; i < cells.length; i++) codes.push(cells[i].getAttribute('data-course') || '');
       var uid = window.__fsUid || '';
-      var key = uid ? 'mikata-ttsnap-v1::' + uid : 'mikata-ttsnap-v1';
-      var snap = { v: 1, ts: Date.now(), html: g.innerHTML,
+      if (!uid) return; /* 未ログイン・認証未解決の間は保存しない */
+      var key = 'mikata-ttsnap-v1::' + uid;
+      /* ハイライト（今日・現在時限）は保存しない。開いた日時に応じて
+         本編が付け直すものなので、焼き込んで次回起動で見せると
+         実描画との差分になり「表示が変わった」ように見える。 */
+      var tmp = document.createElement('div');
+      tmp.innerHTML = g.innerHTML;
+      var hl = tmp.querySelectorAll('.today, .now, .nowcell');
+      for (var j = 0; j < hl.length; j++) { hl[j].classList.remove('today'); hl[j].classList.remove('now'); hl[j].classList.remove('nowcell'); }
+      var snap = { v: 1, ts: Date.now(), wk: weekKeyNow(), html: tmp.innerHTML,
         rows: g.style.gridTemplateRows || '', cols: g.style.gridTemplateColumns || '', codes: codes };
       localStorage.setItem(key, JSON.stringify(snap));
     } catch (e) {}
@@ -29364,7 +29639,20 @@ var FMT = {
   var lastUid = null;
   setInterval(function(){
     var u = window.__fsUid || '';
-    if (u !== lastUid) { lastUid = u; schedule(); }
+    if (u === lastUid) return;
+    var wasSignedIn = !!lastUid;
+    lastUid = u;
+    if (!u && wasSignedIn) {
+      /* ログアウト（認証が null へ遷移）：端末内のスナップショットを
+         すべて消し、前の利用者の時間割が残らないようにする */
+      try {
+        var rm = [];
+        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('mikata-ttsnap-v1') === 0) rm.push(k); }
+        for (var j = 0; j < rm.length; j++) localStorage.removeItem(rm[j]);
+      } catch (e) {}
+      return;
+    }
+    schedule();
   }, 500);
   window.addEventListener('pagehide', function(){ if (timer) { clearTimeout(timer); write(); } });
   schedule();
