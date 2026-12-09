@@ -35,7 +35,8 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         CAPPluginMethod(name: "registerFences", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "unregisterFences", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getPendingFixes", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "getAuthorizationStatus", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "getAuthorizationStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestCurrentFix", returnType: CAPPluginReturnPromise)
     ]
 
     private let defaultsRegionsKey = "campusFence.regions.v1"
@@ -53,6 +54,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var fixRegionId: String = ""
     private var fixTimeoutWork: DispatchWorkItem?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    private var currentFixCall: CAPPluginCall?
 
     // MARK: - Lifecycle
 
@@ -141,6 +143,23 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             guard let self = self else { return call.resolve(["status": "unknown"]) }
             self.ensureManager()
             call.resolve(["status": Self.authString(self.manager.authorizationStatus)])
+        }
+    }
+
+    /// Explicit one-shot position request from JS (e.g. when the campus
+    /// map is opened away from any fence). This reuses the exact same
+    /// one-shot machinery as a fence entry — `requestLocation()`, the
+    /// 12 s timeout and the fresh-cache fallback in `handleEntry` — and
+    /// resolves with the same fix dictionary a `fenceEnter` event carries.
+    @objc func requestCurrentFix(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return call.resolve(["status": "unavailable"]) }
+            self.ensureManager()
+            if self.currentFixCall != nil {
+                return call.reject("requestCurrentFix: a current fix request is already in flight")
+            }
+            self.currentFixCall = call
+            self.handleEntry(regionId: "current")
         }
     }
 
@@ -249,7 +268,10 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             "accuracy": location.horizontalAccuracy,
             "time": NSNumber(value: Int(location.timestamp.timeIntervalSince1970 * 1000))
         ]
-        if hasListeners("fenceEnter") {
+        if let call = currentFixCall {
+            currentFixCall = nil
+            call.resolve(fix)
+        } else if hasListeners("fenceEnter") {
             notifyListeners("fenceEnter", data: fix)
         } else {
             pendingFixes.append(fix)
@@ -264,6 +286,10 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         fixInFlight = false
         fixTimeoutWork?.cancel()
         fixTimeoutWork = nil
+        if let call = currentFixCall {
+            currentFixCall = nil
+            call.resolve(["status": "unavailable"])
+        }
         endBackgroundTask()
     }
 
