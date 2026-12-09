@@ -3867,6 +3867,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
 .ical-body{ padding:0 14px 14px; }
 .ical-desc{ font-size:12px; line-height:1.7; color:#666; margin:0 0 8px; }
 .ical-steps{ font-size:12px; line-height:1.7; color:#666; margin:0 0 10px; padding-left:18px; }
+.ical-steps a{ color:var(--claret,#7a1f2b); font-weight:700; }
 #ical-url{ width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #ddd; border-radius:10px; font-size:12.5px; font-family:inherit; }
 .ical-btns{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
 .ical-btn{ padding:9px 14px; border-radius:999px; border:1px solid #ddd; background:#fff; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; color:var(--app-ink,#333); }
@@ -4957,8 +4958,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <div class="ical-body" id="ical-body" hidden>
                 <p class="ical-desc">Moodleの「カレンダーエクスポート」で発行されるURLを貼ると、課題の締切が自動で取り込まれます。IDやパスワードは不要で、URLはこの端末の中だけに保存されます（サーバーには送られません）。手入力の課題はそのまま残ります。</p>
                 <ol class="ical-steps">
-                  <li>ブラウザで Moodle（moodle2026.cc.sophia.ac.jp）を開く</li>
-                  <li>カレンダーを開いて「カレンダーをエクスポートする」を選ぶ</li>
+                  <li><a href="https://moodle2026.cc.sophia.ac.jp/calendar/export.php" target="_blank" rel="noopener">Moodleのカレンダーエクスポート画面を開く</a>（ログイン画面が出たら、そのままログインしてください）</li>
                   <li>「すべてのイベント」と期間を選んで「カレンダーURLを取得」</li>
                   <li>表示されたURLをコピーして、下に貼り付ける</li>
                 </ol>
@@ -14526,11 +14526,12 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          UID で突き合わせて丸ごと差し替える（完了状態と id は引き継ぐ）。
          手入力の課題（src なし）には一切触れない。 */
       var ICAL_LS_KEY = "mikata-ical-v1";
+      var ICAL_AUTO_MS = 3 * 3600000; /* 自動更新の最小間隔（手動更新は対象外） */
       var icalBusy = false;
       function icalStoreKey(){ return __fsUid ? ICAL_LS_KEY + "::" + __fsUid : ICAL_LS_KEY; }
       function icalLoadCfg(){
-        try { var s = localStorage.getItem(icalStoreKey()); if (s){ var o = JSON.parse(s); if (o && typeof o.url === "string") return { url: o.url, last: o.last || 0 }; } } catch (e) {}
-        return { url: "", last: 0 };
+        try { var s = localStorage.getItem(icalStoreKey()); if (s){ var o = JSON.parse(s); if (o && typeof o.url === "string") return { url: o.url, last: o.last || 0, attempt: o.attempt || 0 }; } } catch (e) {}
+        return { url: "", last: 0, attempt: 0 };
       }
       function icalSaveCfg(o){ try { localStorage.setItem(icalStoreKey(), JSON.stringify(o)); } catch (e) {} }
       function icalHttpPlugin(){
@@ -14700,7 +14701,9 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (!cfg.url){ if (manual) icalSetMsg("先にカレンダーのURLを貼り付けてください。"); return; }
         if (icalBusy) return;
         icalBusy = true;
-        icalSetMsg("取り込み中…");
+        cfg.attempt = Date.now();
+        icalSaveCfg(cfg);
+        if (manual) icalSetMsg("取り込み中…");
         icalFetchText(cfg.url).then(function(text){
           if (!/BEGIN:VCALENDAR/.test(text)) throw new Error("not-ical");
           var n = icalApplyEvents(icalParse(text));
@@ -14708,15 +14711,25 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           icalSaveCfg(cfg);
           if (typeof __save === "function") __save();
           renderTasks(); refreshSched();
-          icalSetMsg(n ? n + "件の締切を取り込みました。" : "締切イベントは見つかりませんでした。エクスポートの期間やURLを確認してください。");
+          if (manual) icalSetMsg(n ? n + "件の締切を取り込みました。" : "締切イベントは見つかりませんでした。エクスポートの期間やURLを確認してください。");
         }).catch(function(){
-          icalSetMsg("取得できませんでした。URLが正しいか、通信環境を確認してください。Web版ではブラウザの制限で取得できないことがあります。その場合はアプリ版でお試しください。");
+          if (manual) icalSetMsg("取得できませんでした。URLが正しいか、通信環境を確認してください。Web版ではブラウザの制限で取得できないことがあります。その場合はアプリ版でお試しください。");
         }).then(function(){ icalBusy = false; icalSyncUi(); });
+      }
+      /* 自動更新：起動時と課題タブ表示時に呼ばれる。前回の試行（成功・
+         失敗とも）から ICAL_AUTO_MS 以上経っていなければ何もしない。
+         自動更新はメッセージを一切出さない（失敗しても静かに諦める）。
+         手動の「今すぐ更新」はこの関数を通らず、従来どおり表示する。 */
+      function icalAutoRefresh(){
+        var cfg = icalLoadCfg();
+        if (!cfg.url || icalBusy) return;
+        var lastTry = Math.max(cfg.last || 0, cfg.attempt || 0);
+        if (Date.now() - lastTry <= ICAL_AUTO_MS) return;
+        icalRefresh(false);
       }
       function icalOnTaskViewOpen(){
         icalSyncUi();
-        var cfg = icalLoadCfg();
-        if (cfg.url && Date.now() - (cfg.last || 0) > 30 * 60000) icalRefresh(false);
+        icalAutoRefresh();
       }
       (function(){
         var toggle = document.getElementById("ical-toggle");
@@ -14749,7 +14762,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           icalSyncUi();
         });
         /* 起動時：保存済みURLがあり、前回取得から時間が経っていれば静かに更新する */
-        setTimeout(function(){ var cfg = icalLoadCfg(); if (cfg.url && Date.now() - (cfg.last || 0) > 30 * 60000) icalRefresh(false); }, 5000);
+        setTimeout(function(){ icalAutoRefresh(); }, 5000);
       })();
 
       /* 長押しメニュー（課題B2）のボタン処理 */

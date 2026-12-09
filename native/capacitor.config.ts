@@ -22,13 +22,13 @@ const config: CapacitorConfig = {
       skipNativeAuth: true,
       providers: ['google.com', 'apple.com'],
     },
-    // iCal calendar import (2026-12-09): without this, the CapacitorHttp
-    // plugin never appears on the native bridge and the Tasks tab falls
-    // back to WebView fetch, which Moodle's calendar-export endpoint
-    // rejects via CORS. Takes effect from the next native build.
-    CapacitorHttp: {
-      enabled: true,
-    },
+    // CapacitorHttp global patch INTENTIONALLY NOT ENABLED (2026-12-09):
+    // Enabling the CapacitorHttp plugin config turns on a global
+    // fetch/XHR patch that broke Firebase Auth signInWithCredential
+    // on Komazawa build 11 and Aoyama build 24. The iCal import calls
+    // the CapacitorHttp plugin
+    // API directly (window.Capacitor.Plugins.CapacitorHttp) instead, which
+    // needs no config entry. Do not re-add this block.
   },
 };
 
