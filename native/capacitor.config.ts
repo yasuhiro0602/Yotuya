@@ -15,6 +15,20 @@ const config: CapacitorConfig = {
   // this to the webView + scrollView (verified against Capacitor 8).
   backgroundColor: '#450c16',
   plugins: {
+    // Splash hold (round47, 2026-12-11): keep the native launch
+    // illustration up until the web splash releases it
+    // (SplashScreen.hide, fadeOutDuration 0, in the splash IIFE).
+    // Without the plugin iOS dropped the illustration before first web
+    // paint and the claret WebView underlay showed as a solid frame
+    // (illustration -> solid claret -> illustration, real-device report
+    // on builds 42-45; same fix as Komazawa master38 / Aoyama master44).
+    // JS failsafes bound the hold (hide path + 4s timer), so the app
+    // always opens.
+    SplashScreen: {
+      launchAutoHide: false,
+      backgroundColor: '#450c16',
+      showSpinner: false,
+    },
     // Native sign-in (2026-12-04): the plugin only fetches the provider
     // credential natively; the app finishes sign-in with the Firebase JS
     // SDK (signInWithCredential) so web and native share one auth state.
