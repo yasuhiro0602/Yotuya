@@ -73,7 +73,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" />
     <script>(function(){try{var m=localStorage.getItem("mikata-appearance");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-appearance",m);}window.__appearanceMode=(m==="dark"||m==="light")?m:"system";}catch(e){window.__appearanceMode="system";}})();</script>
-    <style id="critical-bg">html,body{background:#450c16}</style>
+    <link rel="preload" as="image" href="splash.jpg" fetchpriority="high" />
+    <style id="critical-bg">/* 起動直後の単色画面防止（2026-12-11）：body 解析（head 約1MB の後）まで
+       スプラッシュ img が描けず、ネイティブ絵→真っ赤→Web絵 になっていた。
+       head 冒頭の固定疑似要素に同じ splash.jpg を cover で敷き、初回描画から
+       イラストを出す。スプラッシュ解除時にこの style ごと外す（hide 内）。 */
+      html{background:#450c16}body{background:transparent !important}
+      html::before{content:"";position:fixed;inset:0;background:url("splash.jpg") center center/cover no-repeat;pointer-events:none}</style>
     <style id="app-splash-style">
       /* 起動スプラッシュ（第12弾）：アプリを開いたら最初に1号館イラストを
          全画面で出し、初回描画が終わったらフェードして時間割へ渡す。
@@ -83,7 +89,7 @@
            （Splash.imageset の縦長画像＋LaunchScreen の scaleAspectFill）と
            同じ cover 構図にし、中央基準で切り取る。片方だけ
            contain / aspectFit に戻すと起動時にロゴ位置が跳ぶ。*/
-      #app-splash{ position:fixed; inset:0; z-index:9999; background:#450c16;
+      #app-splash{ position:fixed; inset:0; z-index:9999; background:transparent;
         display:flex; align-items:center; justify-content:center;
         opacity:1; transition:opacity .2s ease; }
       #app-splash img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center center; display:block; }
@@ -3924,7 +3930,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
 </style>
 </head>
   <body>
-    <div id="app-splash" aria-hidden="true"><img decoding="sync" src="splash.jpg" alt="" /></div>
+    <div id="app-splash" aria-hidden="true"><img decoding="sync" fetchpriority="high" src="splash.jpg" alt="" /></div>
     <script>
     /* 起動スプラッシュの解除（第12弾）：最小表示 800ms と、アプリの初回描画
        完了（本編の起動処理が window.__splashDone を呼ぶ）の両方が揃ったら
@@ -3946,7 +3952,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
           if (!timer) timer = setTimeout(function(){ timer = null; hide(); }, 100);
           return;
         }
-        gone = true;
+        gone = true; try{var cb=document.getElementById("critical-bg"); if(cb) cb.remove();}catch(e){}
         if (window.__bootMark) window.__bootMark("splashHide");
         if (window.__bootDiagSave) window.__bootDiagSave();
         if (timer){ clearTimeout(timer); timer = null; }
