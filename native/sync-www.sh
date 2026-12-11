@@ -8,14 +8,21 @@
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"   # ~/workspace/sophia-no-mikata
-WWW_DIR="$(cd "$(dirname "$0")" && pwd)/www"
+NATIVE_DIR="$(cd "$(dirname "$0")" && pwd)"
+WWW_DIR="$NATIVE_DIR/www"
 
 mkdir -p "$WWW_DIR/icons"
 
 cp "$APP_DIR/index.html"            "$WWW_DIR/index.html"
 cp "$APP_DIR/terms.html"            "$WWW_DIR/terms.html"
 cp "$APP_DIR/privacy.html"          "$WWW_DIR/privacy.html"
-cp "$APP_DIR/splash.jpg"            "$WWW_DIR/splash.jpg"
+# Splash source is native/assets/ (shipped in every package, centred-logo
+# artwork ec7d5042), NOT the repo-root splash.jpg: the root file in the
+# GitHub repo is the stale 2026-12-04 bottom-right artwork (996x1644,
+# cc08e9c3) because no round package ever carried a root splash.jpg, and
+# copying it here overwrote the centred www splash on every CI build,
+# making the Web splash jump against the native LaunchScreen.
+cp "$NATIVE_DIR/assets/splash.jpg"  "$WWW_DIR/splash.jpg"
 cp "$APP_DIR/friend-versions/courses-light.js" "$WWW_DIR/courses-light.js"
 cp "$APP_DIR/courses-rich-1.js"     "$WWW_DIR/courses-rich-1.js"
 cp "$APP_DIR/courses-rich-2.js"     "$WWW_DIR/courses-rich-2.js"
