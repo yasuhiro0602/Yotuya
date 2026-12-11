@@ -3762,7 +3762,6 @@ html[data-appearance="light"] .pd-act-del{ background:#fbe0e4; color:#93303f; }
 .crv-few{ background:rgba(140,128,115,.14); }
 .crv-glogin{ display:flex; align-items:center; justify-content:center; gap:10px; width:100%; margin-top:10px; height:44px; border-radius:999px; border:1px solid #dadce0; background:#fff; color:#3c4043; font-size:14.5px; font-weight:600; cursor:pointer; font-family:inherit; }
 .crv-glogin svg{ flex:none; }
-#view-tt.boot-pending > :not(.appbar){ visibility:hidden; }
 #sheet-credits .acard h3{ font-size:15px; font-weight:800; margin:0; }
 #sheet-credits .term-card-head{ align-items:center; margin:0; }
 #sheet-credits .term-card-total{ font-size:13.5px; color:var(--app-sub); font-weight:700; }
@@ -3939,7 +3938,15 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       var t0 = Date.now(), gone = false, timer = null;
       if (window.__bootMark) window.__bootMark("gate");
       function hide(){
-        if (gone) return; gone = true;
+        if (gone) return;
+        /* 実機修正（2026-12-11）：時間割が確定するまでスプラッシュ
+           （イラスト）を保持する。単色の空白画面を絶対に出さない。
+           保持は上限3800msで必ず解除し、閉じ込められない。 */
+        if (window.__ttBootHold && Date.now() - t0 < 3800){
+          if (!timer) timer = setTimeout(function(){ timer = null; hide(); }, 100);
+          return;
+        }
+        gone = true;
         if (window.__bootMark) window.__bootMark("splashHide");
         if (window.__bootDiagSave) window.__bootDiagSave();
         if (timer){ clearTimeout(timer); timer = null; }
@@ -4021,6 +4028,11 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     var key = null;
     if (uid) key = "mikata-ttsnap-v1::" + uid;
     if (!key) return;
+    /* 実機修正（2026-12-11）：ログイン中なのに完全なスナップショットを
+       描けない起動では、確定した時間割が出るまでスプラッシュを保持
+       する（boot-gate が解除する。上限はスプラッシュ側3800ms）。
+       スナップショットが描けた場合は下で解除する。 */
+    window.__ttBootHold = true;
     var raw = localStorage.getItem(key);
     if (!raw) return;
     var snap = JSON.parse(raw);
@@ -4106,12 +4118,15 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     window.__ttSnapDv = snap.dv;
     var g = document.getElementById("tt-grid");
     if (!g) return;
+    var lastApplied = null, applyCount = 0;
     function applySnap(){
       g.innerHTML = snap.html;
       if (snap.rows) g.style.gridTemplateRows = snap.rows;
       if (snap.cols) g.style.gridTemplateColumns = snap.cols;
+      lastApplied = g.innerHTML;
     }
     applySnap();
+    window.__ttBootHold = false;
     window.__ttSnapAt = Date.now();
     if (window.__bootMark) window.__bootMark("snap");
     try { window.__bootDiagSnap = { state: "applied", wk: snap.wk || null, codes: (snap.codes || []).length }; } catch (e) {}
@@ -4144,6 +4159,10 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     window.__ttSnapLift = lift;
     var mo = new MutationObserver(function(){
       if (done || window.__ttSnapApplying) return;
+      /* 実機修正（2026-12-11）：自分の再適用で発火した分は無視する。
+         これが無いと、版数が合わない間 applySnap→MO発火→applySnap の
+         無限マイクロタスクループで画面が永久に固まる。 */
+      if (g.innerHTML === lastApplied) return;
       /* 版数が一致する実描画が来たら、その描画はスナップショットと
          同じ時間割データなので保護を解除する（科目集合の一致だけでは
          教室・色・勝者の差異を見逃すため、版数を正とする）。
@@ -4158,6 +4177,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       if (window.__syncPullDone === true) { lift(true); return; }
       if (window.__fbAccount === null) { lift(true); return; }
       if (window.__fsUid && window.__fsUid !== window.__ttSnapUid) { lift(true); return; }
+      if (++applyCount > 30) { lift(true); return; }
       window.__ttSnapApplying = true;
       applySnap();
       window.__ttSnapApplying = false;
@@ -21486,27 +21506,35 @@ html, body{ overflow-x:hidden !important; }
 })();
 </script>
 <script id="boot-gate-fix">
+/* 実機修正（2026-12-11）：従来は boot-pending で時間割ビュー全体を隠して
+   いたため、スプラッシュが消えた後に単色（エンジ）の空白画面が数秒
+   出ていた。ビューは二度と隠さず、確定するまでスプラッシュ（イラスト）
+   を保持する形に変更。保持の上限はスプラッシュ側3800ms、こちらの
+   ポーリング上限は3500ms＋強制解除4000msで、必ず開く。 */
 (function(){
   var v = document.getElementById('view-tt');
-  if (!v) return;
-  /* 起動高速化（2026-12-09）：本人の時間割スナップショットが既に出ている
-     ときはゲートを掛けない（認証完了を待たずに表示する） */
-  if (window.__ttSnapAt) return;
-  v.classList.add('boot-pending');
+  function release(){
+    window.__ttBootHold = false;
+    if (v) v.classList.remove('boot-pending');
+    if (window.__splashDone) window.__splashDone();
+  }
+  if (!v) { release(); return; }
+  /* 本人の時間割スナップショットが既に出ているときは保持しない */
+  if (window.__ttSnapAt) { release(); return; }
   var t0 = Date.now();
-  var incomplete = !!window.__ttBootIncomplete;
-  if (incomplete && typeof window.__ensureLight === 'function') {
+  if (window.__ttBootHold && typeof window.__ensureLight === 'function') {
     try { window.__ensureLight().catch(function(){}); } catch (e) {}
   }
   var iv = setInterval(function() {
-    var ready = incomplete
-      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 6000)
+    var ready = window.__ttBootHold
+      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 3500)
       : (typeof window.__fbAccount !== 'undefined' || Date.now() - t0 > 1200);
     if (ready){
-      v.classList.remove('boot-pending');
       clearInterval(iv);
+      release();
     }
   }, 100);
+  setTimeout(function(){ clearInterval(iv); release(); }, 4000);
 })();
 </script>
 <script id="tt-snap-save">
