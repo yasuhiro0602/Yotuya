@@ -79,16 +79,14 @@
          全画面で出し、初回描画が終わったらフェードして時間割へ渡す。
          地色は画像のエンジ（#450c16）に合わせ、余白が見えないようにする
           ※ネイティブ起動画面（Splash.imageset）はこの画像と同じ構図。片方だけ変えると起動時に二重表示になる
-         ※splash-note は一番下に置くこと（2026-12-06にユーザー決定「一番したにもってきて、MIKATAを右下に」）。
-           フルブリード画 splash-fullbleed-v2.jpg（942x2048、継ぎ目なし）。
-           内容全体を210px上にシフトし、ロゴ下端を画像高さの79.1%まで引き上げてある。
-           注記はロゴの真下に来る（全アスペクトで隙間14px以上、safe-area 34px想定）。
-           画像を差し替える・containに戻すと重なりが復活する。
-           ネイティブ起動画像（Splash.imageset）はこの画像と同じ構図にすること。*/
+           中央ロゴ版 splash.jpg（942x2048）。ネイティブ起動画面
+           （Splash.imageset の縦長画像＋LaunchScreen の scaleAspectFill）と
+           同じ cover 構図にし、中央基準で切り取る。片方だけ
+           contain / aspectFit に戻すと起動時にロゴ位置が跳ぶ。*/
       #app-splash{ position:fixed; inset:0; z-index:9999; background:#450c16;
         display:flex; align-items:center; justify-content:center;
         opacity:1; transition:opacity .2s ease; }
-      #app-splash img{ width:100%; height:100%; object-fit:cover; display:block; }
+      #app-splash img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center center; display:block; }
       
       #app-splash.splash-hide{ opacity:0; pointer-events:none; }
     </style>
@@ -3932,7 +3930,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     /* 起動スプラッシュの解除（第12弾）：最小表示 800ms と、アプリの初回描画
        完了（本編の起動処理が window.__splashDone を呼ぶ）の両方が揃ったら
        フェードアウトする。タップでも即解除。何があっても 4s で強制解除し、
-       スプラッシュに閉じ込められることはない。毎回の起動で表示する。ロゴは右下（2026-12-06にユーザー決定）。ネイティブ起動画像と同一構図を保つこと。
+       スプラッシュに閉じ込められることはない。毎回の起動で表示する。ロゴは中央。ネイティブ起動画像と同一構図（cover / scaleAspectFill）を保つこと。
        起動高速化（2026-12-10）：スナップショット即時表示の経路では、時間割が既に
        描けているので 800ms の最小表示を待たず、__splashDoneFast（最小表示
        250ms）で解除する。 */
@@ -4048,7 +4046,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
        スナップショットは描かずに破棄する。課題など無関係な変更では
        版数は変わらないので、その場合は描画してよい。本編の
        __ttDataVersion と同じ式で、fullstate から再計算する。 */
-    var snapDv = (function(){
+    var snapMeta = (function(){
       try {
         var fs = JSON.parse(localStorage.getItem("mikata-fullstate-v1::" + uid) || "null");
         if (!fs) return null;
@@ -4075,12 +4073,34 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         var str = parts.join("\n");
         var h = 0x811c9dc5;
         for (var i = 0; i < str.length; i++){ h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); }
-        return ("0000000" + (h >>> 0).toString(16)).slice(-8);
+        var dv = ("0000000" + (h >>> 0).toString(16)).slice(-8);
+        /* 完全性（2026-12-11 実機）：配置は完全でも placedRecs／カタログ
+           未到着の部分描画がスナップショット化されていると、dv は一致
+           しても中身は一部だけになる。配置キーから数えた表示スロット数
+           よりスナップショットの科目数が少なければ不完全として描かない。 */
+        var slotSet = {}, recs = fs.placedRecs || {};
+        Object.keys(fs.placed || {}).forEach(function(k){
+          var pp = k.split("|"), day = +pp[1], per = +pp[2];
+          if (!(day >= 0 && day <= 5 && per >= 1 && per <= 7)) return;
+          if (day === 5 && !fs.ttShowSat) return;
+          if (per === 7 && !fs.ttShowOd) return;
+          var r = recs[k] || recs[pp[0] + "|" + term + "|" + day + "|" + per];
+          if (r && r.term && term && r.term !== term) return;
+          slotSet[day + "|" + per] = 1;
+        });
+        return { dv: dv, placedSlots: Object.keys(slotSet).length };
       } catch (e) { return null; }
     })();
+    var snapDv = snapMeta && snapMeta.dv;
     if (!snap.dv || !snapDv || snap.dv !== snapDv) {
       try { window.__bootDiagSnap = { state: "version-mismatch", wk: snap.wk || null, codes: (snap.codes || []).length }; } catch (e) {}
       try { localStorage.removeItem(key); } catch (e) {}
+      return;
+    }
+    if (snapMeta && snapMeta.placedSlots > (snap.codes || []).length) {
+      try { window.__bootDiagSnap = { state: "incomplete", wk: snap.wk || null, codes: (snap.codes || []).length }; } catch (e) {}
+      try { localStorage.removeItem(key); } catch (e) {}
+      window.__ttBootIncomplete = true;
       return;
     }
     window.__ttSnapDv = snap.dv;
@@ -4111,11 +4131,14 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       var s = {}; for (var j = 0; j < a.length; j++) s[a[j]] = 1;
       return b.every(function(c){ return s[c]; });
     }
-    function lift(){
+    function lift(forceRender){
       if (done) return; done = true;
       window.__ttSnapProtect = false;
       try { mo.disconnect(); } catch (e) {}
       clearInterval(iv);
+      if (forceRender && typeof window.__ttForceRender === "function") {
+        try { window.__ttForceRender(); } catch (e) {}
+      }
     }
     window.__ttSnapProtect = true;
     window.__ttSnapLift = lift;
@@ -4126,15 +4149,15 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
          教室・色・勝者の差異を見逃すため、版数を正とする）。
          版数が違う実描画でも、認証が同一アカウントに解決済みなら
          実描画を正として解除する（下の従来ガード）。 */
-      if (window.__ttSnapDv && typeof window.__ttDataVersion === "function" && window.__ttDataVersion() === window.__ttSnapDv) { lift(); return; }
-      if (sameCodes(codesNow(), window.__ttSnapCodes)) { lift(); return; }
-      /* 認証が解決済みなら、その描画は確定した実データとして扱い、
-         スナップショットで上書きしない。従来は解除判定が 50ms
-         ポーリングだけだったため、マイクロタスクで動くこの監視が
-         先に発火し、確定した時間割（一部の科目集合への差し戻しに
-         見える）をスナップショットで踏み潰していた。 */
-      if (window.__ttSnapUid && window.__fsUid === window.__ttSnapUid) { lift(); return; }
-      if (typeof window.__fbAccount !== "undefined") { lift(); return; }
+      if (window.__ttSnapDv && typeof window.__ttDataVersion === "function" && window.__ttDataVersion() === window.__ttSnapDv && sameCodes(codesNow(), window.__ttSnapCodes)) { lift(); return; }
+      /* 認証が解決しただけでは解除しない（2026-12-11 実機）：認証直後は
+         端末内状態が部分状態のことがあり、その描画を出すと初回プル完了
+         （実機で約3.1秒）で完全な時間割へ入れ替わって見える。プル完了、
+         ログアウト確定、別アカウント確定のいずれかまでスナップショット
+         を保持する。取り込み描画自体は __stateImport が先に解除する。 */
+      if (window.__syncPullDone === true) { lift(true); return; }
+      if (window.__fbAccount === null) { lift(true); return; }
+      if (window.__fsUid && window.__fsUid !== window.__ttSnapUid) { lift(true); return; }
       window.__ttSnapApplying = true;
       applySnap();
       window.__ttSnapApplying = false;
@@ -4142,9 +4165,13 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     mo.observe(g, { childList: true });
     var iv = setInterval(function(){
       if (done) return;
-      if (window.__ttSnapUid && window.__fsUid === window.__ttSnapUid) { lift(); return; }
-      if (typeof window.__fbAccount !== "undefined") { lift(); return; }
-      if (Date.now() - window.__ttSnapAt > 4000) { lift(); }
+      if (window.__syncPullDone === true) { lift(true); return; }
+      if (window.__fbAccount === null) { lift(true); return; }
+      if (window.__fsUid && window.__fsUid !== window.__ttSnapUid) { lift(true); return; }
+      /* 認証自体が来ない異常時は従来どおり4秒で実描画へ渡す。
+         プル待ちが長引く場合も15秒で渡し、保持し続けない。 */
+      if (!window.__fsUid && typeof window.__fbAccount === "undefined" && Date.now() - window.__ttSnapAt > 4000) { lift(true); return; }
+      if (Date.now() - window.__ttSnapAt > 15000) { lift(true); }
     }, 50);
     /* スナップショットが描けた時点で時間割は見えているので、通常の
        最小表示（800ms）を待たず、即時寄りの解除（250ms）を使う。 */
@@ -6757,13 +6784,6 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             <div class="set-group">
               <button type="button" class="set-row" id="me-feedback-open"><span class="set-lb">運営への連絡・要望</span><span class="set-chev">›</span></button>
             </div>
-            <div class="set-glabel">診断</div>
-            <div class="set-group" style="padding:12px 16px">
-              <details id="boot-diag-details">
-                <summary style="font-size:13.5px;font-weight:700;cursor:pointer">起動診断（直近の起動の内訳）</summary>
-                <pre id="boot-diag-body" style="margin:10px 0 2px;font-size:11.5px;line-height:1.7;white-space:pre-wrap;word-break:break-all;color:#666">まだ記録がありません</pre>
-              </details>
-            </div>
             <div class="set-glabel">大学</div>
             <div class="set-group">
               <button type="button" class="set-row" data-set-open="sheet-set-sys"><span class="set-lb">大学のシステム</span><span class="set-chev">›</span></button>
@@ -6980,7 +7000,14 @@ window.__loadScriptOnce = function(src){
       (function(){
         if (window.__LIGHT && window.__LIGHT.length){ COURSES = window.__LIGHT; window.__lightMerged = true; return; }
         try {
-          var __bs = JSON.parse(localStorage.getItem("mikata-fullstate-v1") || "null");
+          /* 認証前でも uid マーカーがあれば、そのアカウントの placedRecs を
+             読む（ゲスト側の部分レコードで初回描画しないため）。 */
+          var __bsKey = "mikata-fullstate-v1";
+          try { var __bootUid = localStorage.getItem("mikata-auth-uid-v1"); if (__bootUid) __bsKey += "::" + __bootUid; } catch (e) {}
+          var __bs = JSON.parse(localStorage.getItem(__bsKey) || "null");
+          if (!(__bs && __bs.placedRecs) && __bsKey !== "mikata-fullstate-v1") {
+            try { __bs = JSON.parse(localStorage.getItem("mikata-fullstate-v1") || "null"); } catch (e) {}
+          }
           if (__bs && __bs.placedRecs){
             __placedRecs = __bs.placedRecs;
             Object.keys(__bs.placedRecs).forEach(function(k){
@@ -18418,6 +18445,7 @@ window.__loadScriptOnce = function(src){
         return __ttHash(__ttCanonical(PLACED, PLACESEQ, dateOverrides, TT_TERM));
       }
       window.__ttDataVersion = __ttDataVersion;
+      window.__ttForceRender = function(){ try { renderTT(); } catch (e) {} try { renderNextStrip(); } catch (e) {} };
       /* 表示中のグリッドに出るはずの科目コード（勝者セルのみ・ソート済み）。
          tt-snap-save が「完全な時間割が描けている」ことの照合に使う。 */
       window.__ttExpectedCodes = function(){
@@ -18832,6 +18860,7 @@ window.__loadScriptOnce = function(src){
           }
           __syncSetSavedAt(updatedAt || Date.now());
           __syncSt.lastHash = __syncHash(fullstateStr, inttStr, regplanStr);
+          try { if (typeof window.__ttSnapLift === "function") window.__ttSnapLift(); } catch (e) {}
           __persistRestore();
           __fsRerender();
           return true;
@@ -21465,8 +21494,15 @@ html, body{ overflow-x:hidden !important; }
   if (window.__ttSnapAt) return;
   v.classList.add('boot-pending');
   var t0 = Date.now();
-  var iv = setInterval(function(){
-    if (typeof window.__fbAccount !== 'undefined' || Date.now() - t0 > 1200){
+  var incomplete = !!window.__ttBootIncomplete;
+  if (incomplete && typeof window.__ensureLight === 'function') {
+    try { window.__ensureLight().catch(function(){}); } catch (e) {}
+  }
+  var iv = setInterval(function() {
+    var ready = incomplete
+      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 6000)
+      : (typeof window.__fbAccount !== 'undefined' || Date.now() - t0 > 1200);
+    if (ready){
       v.classList.remove('boot-pending');
       clearInterval(iv);
     }
@@ -21483,6 +21519,12 @@ html, body{ overflow-x:hidden !important; }
   var g = document.getElementById('tt-grid');
   if (!g) return;
   var timer = null;
+  var retryUntil = 0;
+  function scheduleRetry(){
+    if (!retryUntil) retryUntil = Date.now() + 15000;
+    if (Date.now() > retryUntil || timer) return;
+    timer = setTimeout(write, 500);
+  }
   /* 本編 renderTT の dateStrForWeekday と同じ週キー（月曜始まりの
      YYYY-MM-DD）。スナップショットはその週の日付と、その週の
      休講/教室変更バッジを含むため、週が変われば中身も変わる。 */
@@ -21495,7 +21537,7 @@ html, body{ overflow-x:hidden !important; }
   function write(){
     timer = null;
     try {
-      if (window.__ttSnapProtect) return;
+      if (window.__ttSnapProtect) { scheduleRetry(); return; }
       if (!g.children.length) return;
       var cells = g.querySelectorAll('.cell.course');
       if (!cells.length) return;
@@ -21504,6 +21546,9 @@ html, body{ overflow-x:hidden !important; }
       for (var i = 0; i < cells.length; i++) codes.push(cells[i].getAttribute('data-course') || '');
       var uid = window.__fsUid || '';
       if (!uid) return;
+      /* 初回プル完了前・カタログ未到着の部分描画を次回用スナップショット
+         にしない（2026-12-11 実機）。完了後に再試行して保存する。 */
+      if (window.__syncPullDone !== true || !window.__lightMerged) { scheduleRetry(); return; }
       /* 版数と完全性（2026-12-10 step3）：現在の時間割データから導いた
          版数を刻み、グリッドの科目集合が実データの勝者集合と一致する
          （＝完全な時間割が描けている）場合だけ保存する。部分描画や
@@ -21529,6 +21574,7 @@ html, body{ overflow-x:hidden !important; }
       var snap = { v: 2, ts: Date.now(), wk: weekKeyNow(), dv: dv, html: tmp.innerHTML,
         rows: g.style.gridTemplateRows || '', cols: g.style.gridTemplateColumns || '', codes: codes };
       localStorage.setItem(key, JSON.stringify(snap));
+      retryUntil = 0;
     } catch (e) {}
   }
   function schedule(){ if (timer) return; timer = setTimeout(write, 400); }
@@ -21944,45 +21990,13 @@ window.__catChip = function(c){
       #sheet-course .plan li.plan-note{ color:var(--app-sub); cursor:default; }
 </style>
 <script id="boot-diag-js">
-/* 起動計測（2026-12-10・step1）：計測レコードの保存フォールバックと、
-   マイページ「起動診断」への読み出し表示。計測本体は head の
+/* 起動計測（2026-12-10・step1）：計測レコードの保存フォールバックのみ。
+   表示は2026-12-11に削除（計測自体は裏側で継続）。計測本体は head の
    boot-diag-core。ここが壊れても本体には影響しない。 */
 (function(){
   try {
     window.addEventListener("load", function(){ if (window.__bootDiagSave) window.__bootDiagSave(); });
     setTimeout(function(){ if (window.__bootDiagSave) window.__bootDiagSave(); }, 6000);
-    var CHAIN = [ ["head","head到達"], ["gate","スプラッシュ判定開始"], ["snap","スナップショット表示"], ["preLight","科目データ読込開始"], ["light","科目データ評価完了"], ["firstRender","初回時間割描画"], ["bootDone","起動処理ひと通り完了"] ];
-    var ASYNC = [ ["splashHide","スプラッシュ消去"], ["auth","ログイン状態確定"], ["pull","クラウド同期完了"] ];
-    function render(){
-      var pre = document.getElementById("boot-diag-body");
-      if (!pre) return;
-      var rec = null;
-      try { rec = JSON.parse(localStorage.getItem("mikata-bootdiag-v1") || "null"); } catch (e) {}
-      if (!rec || !rec.marks) { pre.textContent = "まだ記録がありません"; return; }
-      var lines = [];
-      lines.push("記録日時: " + (rec.at || "-"));
-      lines.push("環境: " + (rec.native ? "アプリ" : "ブラウザ"));
-      var s = rec.snap || {};
-      lines.push("スナップショット: " + (s.state || "-") + (s.wk ? "（週 " + s.wk + "）" : "") + (s.codes != null ? " " + s.codes + "コマ" : ""));
-      var prev = null;
-      CHAIN.forEach(function(pair){
-        var v = rec.marks[pair[0]];
-        if (v == null) { lines.push(pair[1] + ": —"); return; }
-        var d = (prev == null) ? "" : "（前段から +" + (v - prev) + "ms）";
-        lines.push(pair[1] + ": " + v + "ms" + d);
-        prev = v;
-      });
-      ASYNC.forEach(function(pair){
-        var v = rec.marks[pair[0]];
-        lines.push(pair[1] + ": " + (v == null ? "—" : v + "ms"));
-      });
-      if (rec.nav) lines.push("参考: 応答完了 " + rec.nav.respEnd + "ms / DOM構築 " + rec.nav.domCont + "ms / 読込完了 " + rec.nav.loadEnd + "ms");
-      lines.push("※アプリ起動〜WebView開始までの時間は含まれません");
-      pre.textContent = lines.join("\n");
-    }
-    var det = document.getElementById("boot-diag-details");
-    if (det) det.addEventListener("toggle", render);
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render); else render();
   } catch (e) {}
 })();
 </script>
