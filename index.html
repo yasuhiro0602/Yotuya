@@ -95,7 +95,7 @@
            contain / aspectFit に戻すと起動時にロゴ位置が跳ぶ。*/
       #app-splash{ position:fixed; inset:0; z-index:9999; background:transparent;
         display:flex; align-items:center; justify-content:center;
-        opacity:1; transition:opacity .2s ease; }
+        opacity:1; transition:none; }
       #app-splash img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center center; display:block; }
       
       #app-splash.splash-hide{ opacity:0; pointer-events:none; }
@@ -3935,13 +3935,15 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
   <body>
     <div id="app-splash" aria-hidden="true"><img decoding="sync" fetchpriority="high" src="splash.jpg" alt="" /></div>
     <script>
-    /* 起動スプラッシュの解除（第12弾）：最小表示 800ms と、アプリの初回描画
-       完了（本編の起動処理が window.__splashDone を呼ぶ）の両方が揃ったら
-       フェードアウトする。タップでも即解除。何があっても 4s で強制解除し、
-       スプラッシュに閉じ込められることはない。毎回の起動で表示する。ロゴは中央。ネイティブ起動画像と同一構図（cover / scaleAspectFill）を保つこと。
-       起動高速化（2026-12-10）：スナップショット即時表示の経路では、時間割が既に
-       描けているので 800ms の最小表示を待たず、__splashDoneFast（最小表示
-       250ms）で解除する。 */
+    /* 起動スプラッシュの解除：最小表示時間は無い（round48 本人指示
+       2026-12-11「イラスト→時間割を一瞬で」）。時間割の初回描画が
+       準備できた瞬間にフェード無しで切り替える。有効な完全
+       スナップショットが描けた経路はその場で解除（__splashDoneFast）、
+       スナップショットが無い経路は確定描画まで保持し（__ttBootHold＋
+       boot-gate の確定判定）、確定した瞬間に解除する（__splashDone）。
+       タップでも即解除。何があっても 4s で強制解除し、スプラッシュに
+       閉じ込められることはない。毎回の起動で表示する。ロゴは中央。
+       ネイティブ起動画像と同一構図（cover / scaleAspectFill）を保つこと。 */
     (function(){
       var el = document.getElementById("app-splash");
       /* ネイティブ保持の解除（round47、駒澤 master38 / 青学 master44 と同方式）：
@@ -3980,7 +3982,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
            （イラスト）を保持する。単色の空白画面を絶対に出さない。
            保持は上限3800msで必ず解除し、閉じ込められない。 */
         if (window.__ttBootHold && Date.now() - t0 < 3800){
-          if (!timer) timer = setTimeout(function(){ timer = null; hide(); }, 100);
+          if (!timer) timer = setTimeout(function(){ timer = null; hide(); }, 16);
           return;
         }
         gone = true; __releaseNativeSplash();
@@ -3990,24 +3992,29 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
         if (timer){ clearTimeout(timer); timer = null; }
         if (!el) return;
         el.classList.add("splash-hide");
-        setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+        if (el.parentNode) el.parentNode.removeChild(el);
       }
-      function dismiss(waitMin){
-        if (gone) return;
-        var rest = waitMin ? 800 - (Date.now() - t0) : 0;
-        if (rest <= 0) hide();
-        else if (!timer) timer = setTimeout(hide, rest);
-      }
-      window.__splashDone = function(){ dismiss(true); };
-      window.__splashDoneFast = function(){
-        if (gone) return;
-        var rest = 250 - (Date.now() - t0);
-        if (rest <= 0){ hide(); return; }
-        if (timer){ clearTimeout(timer); timer = null; }
-        timer = setTimeout(hide, rest);
+      /* round48：最小表示フロア（従来 800ms／高速経路 250ms）は全経路で
+         廃止。ただし本編起動・load からの解除要求（__splashDone）は、
+         既存の確定判定（boot-gate）が解除するまで保留する。従来は
+         800ms フロアが認証確定までの時間を稼いでいたため、フロア廃止で
+         認証未確定のゲスト時間割を見せて後から差し替える事故を防ぐ。
+         スナップショット経路（__splashDoneFast）は描けた時点で確定
+         なので即解除。未確定の時間割を見せない保証は hide() 側の
+         __ttBootHold 保持も担う。 */
+      var __settled = false, __requested = false;
+      function dismiss(){ hide(); }
+      window.__splashDone = function(){
+        __requested = true;
+        if (__settled) hide();
       };
-      if (el) el.addEventListener("click", function(){ dismiss(false); });
-      window.addEventListener("load", function(){ dismiss(true); });
+      window.__splashSettled = function(){
+        __settled = true;
+        if (__requested) hide();
+      };
+      window.__splashDoneFast = function(){ dismiss(); };
+      if (el) el.addEventListener("click", function(){ dismiss(); });
+      window.addEventListener("load", function(){ window.__splashDone(); });
       setTimeout(hide, 4000);
       /* 保険：hide 経路が何らかの理由で進まなくても、ネイティブ保持だけは
          4s で必ず外す（launchAutoHide:false の閉じ込め防止）。 */
@@ -4234,8 +4241,8 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       if (!window.__fsUid && typeof window.__fbAccount === "undefined" && Date.now() - window.__ttSnapAt > 4000) { lift(true); return; }
       if (Date.now() - window.__ttSnapAt > 15000) { lift(true); }
     }, 50);
-    /* スナップショットが描けた時点で時間割は見えているので、通常の
-       最小表示（800ms）を待たず、即時寄りの解除（250ms）を使う。 */
+    /* スナップショットが描けた時点で時間割の初回描画は準備完了。
+       最小表示は無いので、その場で即解除する（round48）。 */
     if (window.__splashDoneFast) window.__splashDoneFast();
     else if (window.__splashDone) window.__splashDone();
   } catch (e) {}
@@ -9677,7 +9684,88 @@ window.__loadScriptOnce = function(src){
         attState[code] = sessCounts(code);
         var st = attState[code];
         var p = PERIODS[c.period-1] || { s:"", e:"" };
-        var gradList = c.grading.map(function(g,i){ return { g:g, i:i }; }).filter(function(x){ var gv = (x.g[2] === "" || x.g[2] == null) ? 0 : x.g[2]; return gv > 0; });
+        // grading split: lumped label/note -> itemized rows (patch cd)
+function __fw(s){ return String(s||'').replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0);}).replace(/％/g,'%').replace(/（/g,'(').replace(/）/g,')'); }
+function __cleanName(n){
+  n = n.replace(/^[\s・、,。:：\-—(◆]+/,'').replace(/[\s・、,。:：\-—)]+$/,'').trim();
+  if (n.length > 16){
+    var cut = Math.max(n.lastIndexOf('は'), n.lastIndexOf(':'), n.lastIndexOf('：'));
+    if (cut >= 0 && n.length - cut - 1 >= 2) n = n.slice(cut+1).trim();
+  }
+  n = n.replace(/(は|が|を|に|で|の)$/,'').trim();
+  return n;
+}
+function __parseGradeItems(text){
+  if (!text) return null;
+  var t = __fw(text).replace(/(\d),(\d)/g,'$1$2');
+  if ((t.match(/\d+(?:\.\d+)?\s*%/g)||[]).length < 2) return null;
+  var segs = t.split(/[、,。\n;；\/／]/);
+  var items = [], pending = '';
+  function addSeg(seg){
+    seg = seg.trim();
+    if (!seg) return true;
+    var ms = seg.match(/\d+(?:\.\d+)?\s*%/g);
+    if (!ms){
+      if (seg.length <= 16 && !/(は|が|場合|とき|時)$/.test(seg))
+        pending = pending ? pending+'・'+seg.replace(/^[◆・\s]+/,'') : seg.replace(/^[◆・\s]+/,'');
+      return true;
+    }
+    if (ms.length > 1){
+      var parts = seg.split(/\s+/).filter(Boolean);
+      if (parts.length < 2) return false;
+      for (var k=0;k<parts.length;k++) if (!addSeg(parts[k])) return false;
+      return true;
+    }
+    var m = seg.match(/^(.*?)(各)?\s*(\d+(?:\.\d+)?)\s*%\s*(.*)$/);
+    if (!m) return false;
+    var pct = parseFloat(m[3]);
+    if (!(pct > 0 && pct <= 100)) return false;
+    var name, rest = (m[4]||'').trim();
+    if (m[1].trim() === '' || /^\(?$/.test(m[1].trim())){
+      name = __cleanName(rest.replace(/^[)）\s]+/,''));
+      if (!name) return false;
+      items.push([name,'',pct]);
+    } else {
+      name = __cleanName((pending ? pending+'・' : '') + m[1].replace(/\($/,''));
+      if (name.length > 24) name = __cleanName(m[1].replace(/\($/,''));
+      pending = '';
+      if (!name || name.length > 30) return false;
+      if (m[2] === '各' && name.indexOf('・') >= 0){
+        name.split('・').forEach(function(p){ p=__cleanName(p); if(p) items.push([p,'',pct]); });
+      } else {
+        items.push([name,'',pct]);
+      }
+    }
+    return true;
+  }
+  for (var i=0;i<segs.length;i++) if (!addSeg(segs[i])) return null;
+  return items.length >= 2 ? items : null;
+}
+function __splitGrading(rows){
+  var out = [];
+  (rows||[]).forEach(function(row){
+    var label = String(row[0]||''), note = String(row[1]||''), pct = row[2];
+    var rowPct = (pct===''||pct==null) ? null : +pct;
+    var items = __parseGradeItems(label) || __parseGradeItems(note);
+    if (items){
+      var sum = items.reduce(function(a,b){return a+b[2];},0);
+      if (rowPct==null ? (sum>=90&&sum<=110) : Math.abs(sum-rowPct)<=2){
+        items.forEach(function(it){ out.push(it); });
+        return;
+      }
+    }
+    if ((rowPct==null || rowPct===0) && !items){
+      var mentions = (__fw(label+' '+note).match(/\d+(?:\.\d+)?\s*%/g)||[]);
+      if (mentions.length === 1){
+        var v = parseFloat(mentions[0]);
+        if (v>0 && v<=100){ out.push([label, note, v]); return; }
+      }
+    }
+    out.push(row);
+  });
+  return out;
+}
+        var gradList = __splitGrading(c.grading).map(function(g,i){ return { g:g, i:i }; }).filter(function(x){ var gv = (x.g[2] === "" || x.g[2] == null) ? 0 : x.g[2]; return gv > 0; });
         var gradHtml = gradList.length ? '<div class="gradebar">' + gradList.map(function(x){
           var g = x.g; var gv = (g[2] === "" || g[2] == null) ? 0 : g[2]; return '<div style="width:'+gv+'%;background:'+SEGCOLORS[x.i%SEGCOLORS.length]+'"></div>';
         }).join("") + '</div><ul class="grade-legend">' + gradList.map(function(x){
@@ -21568,6 +21656,7 @@ html, body{ overflow-x:hidden !important; }
     window.__ttBootHold = false;
     if (v) v.classList.remove('boot-pending');
     if (window.__splashDone) window.__splashDone();
+    if (window.__splashSettled) window.__splashSettled();
   }
   if (!v) { release(); return; }
   /* 本人の時間割スナップショットが既に出ているときは保持しない */
@@ -21584,7 +21673,7 @@ html, body{ overflow-x:hidden !important; }
       clearInterval(iv);
       release();
     }
-  }, 100);
+  }, 16);
   setTimeout(function(){ clearInterval(iv); release(); }, 4000);
 })();
 </script>
