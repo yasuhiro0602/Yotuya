@@ -36,7 +36,9 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         CAPPluginMethod(name: "unregisterFences", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getPendingFixes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getAuthorizationStatus", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "requestCurrentFix", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "requestCurrentFix", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openAppSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestAlwaysAuthorization", returnType: CAPPluginReturnPromise)
     ]
 
     private let defaultsRegionsKey = "campusFence.regions.v1"
@@ -55,6 +57,12 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private var fixTimeoutWork: DispatchWorkItem?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var currentFixCall: CAPPluginCall?
+    private var alwaysAuthCall: CAPPluginCall?
+    /// Best coarse fix (>250 m) seen while waiting for a precise one.
+    /// Delivered for map display only if nothing better arrives; the JS
+    /// side never uses coarse fixes for attendance judgement.
+    private var pendingCoarseFix: CLLocation?
+    private var coarseWork: DispatchWorkItem?
 
     // MARK: - Lifecycle
 
@@ -146,6 +154,40 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         }
     }
 
+    /// Always-Allow upgrade re-request. JS shows its own explanation
+    /// first and only calls this after the user taps to proceed, because
+    /// iOS shows the upgrade prompt only once. Resolves with the
+    /// resulting authorization status.
+    @objc func requestAlwaysAuthorization(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return call.resolve(["status": "unknown"]) }
+            self.ensureManager()
+            let status = self.manager.authorizationStatus
+            guard status == .authorizedWhenInUse || status == .notDetermined else {
+                return call.resolve(["status": Self.authString(status)])
+            }
+            self.alwaysAuthCall = call
+            self.manager.requestAlwaysAuthorization()
+            // If iOS does not show a prompt (already asked), no delegate
+            // callback may come; resolve with the current status then.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                guard let self = self, let pending = self.alwaysAuthCall else { return }
+                self.alwaysAuthCall = nil
+                pending.resolve(["status": Self.authString(self.manager.authorizationStatus)])
+            }
+        }
+    }
+
+    /// Opens this app's page in iOS Settings (location permission etc.).
+    @objc func openAppSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            }
+            call.resolve()
+        }
+    }
+
     /// Explicit one-shot position request from JS (e.g. when the campus
     /// map is opened away from any fence). This reuses the exact same
     /// one-shot machinery as a fence entry — `requestLocation()`, the
@@ -155,6 +197,10 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return call.resolve(["status": "unavailable"]) }
             self.ensureManager()
+            let status = self.manager.authorizationStatus
+            if status == .denied || status == .restricted {
+                return call.resolve(["status": "unavailable", "auth": Self.authString(status)])
+            }
             if self.currentFixCall != nil {
                 return call.reject("requestCurrentFix: a current fix request is already in flight")
             }
@@ -242,11 +288,15 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         manager.requestLocation()
         let timeout = DispatchWorkItem { [weak self] in
             guard let self = self, self.fixInFlight else { return }
-            // Fall back to the system's cached location if it is fresh and
-            // precise enough; otherwise give up silently (unknown = no
-            // record, same policy as the web path).
-            if let cached = self.manager.location,
-               cached.horizontalAccuracy >= 0, cached.horizontalAccuracy <= 250,
+            // Fall back to the best coarse fix seen, then the system's
+            // cached location if it is fresh. Coarse fixes are delivered
+            // for map display only (JS gates attendance on accuracy);
+            // discarding them left the map at "not obtained" forever
+            // when only approximate location was granted.
+            if let coarse = self.pendingCoarseFix {
+                self.finishFix(coarse)
+            } else if let cached = self.manager.location,
+               cached.horizontalAccuracy >= 0,
                Date().timeIntervalSince(cached.timestamp) <= 120 {
                 self.finishFix(cached)
             } else {
@@ -261,6 +311,9 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         fixInFlight = false
         fixTimeoutWork?.cancel()
         fixTimeoutWork = nil
+        coarseWork?.cancel()
+        coarseWork = nil
+        pendingCoarseFix = nil
         let fix: PluginCallResultData = [
             "regionId": fixRegionId,
             "latitude": location.coordinate.latitude,
@@ -286,9 +339,13 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         fixInFlight = false
         fixTimeoutWork?.cancel()
         fixTimeoutWork = nil
+        coarseWork?.cancel()
+        coarseWork = nil
+        pendingCoarseFix = nil
         if let call = currentFixCall {
             currentFixCall = nil
-            call.resolve(["status": "unavailable"])
+            call.resolve(["status": "unavailable",
+                          "auth": Self.authString(manager.authorizationStatus)])
         }
         endBackgroundTask()
     }
@@ -322,6 +379,23 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard fixInFlight, let location = locations.last else { return }
         if location.horizontalAccuracy < 0 { return } // invalid fix; keep waiting for the timeout fallback
+        if location.horizontalAccuracy > 250 {
+            // Coarse fix (approximate location / indoors): keep waiting
+            // briefly for a precise one, but do not discard it — deliver
+            // it for map display if nothing better arrives within 4 s.
+            if pendingCoarseFix == nil || location.horizontalAccuracy < (pendingCoarseFix?.horizontalAccuracy ?? .greatestFiniteMagnitude) {
+                pendingCoarseFix = location
+            }
+            if coarseWork == nil {
+                let work = DispatchWorkItem { [weak self] in
+                    guard let self = self, self.fixInFlight, let coarse = self.pendingCoarseFix else { return }
+                    self.finishFix(coarse)
+                }
+                coarseWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
+            }
+            return
+        }
         finishFix(location)
     }
 
@@ -348,6 +422,10 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         notifyListeners("fenceAuth", data: ["status": Self.authString(status)])
+        if let pending = alwaysAuthCall {
+            alwaysAuthCall = nil
+            pending.resolve(["status": Self.authString(status)])
+        }
         if status == .authorizedAlways || status == .authorizedWhenInUse {
             // Permission arrived (or was upgraded) after registration:
             // start monitoring the persisted fences now. No requestState

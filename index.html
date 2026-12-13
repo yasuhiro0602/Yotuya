@@ -1861,6 +1861,9 @@
       .map-zoom-btn{ display:block; margin:8px 2px 2px auto; border:1px solid var(--app-line);
         background:var(--app-card); color:var(--app-ink); border-radius:999px; padding:6px 14px;
         font-size:12.5px; font-weight:800; cursor:pointer; font-family:inherit; }
+      .geo-settings-btn{ display:inline-block; margin:6px 0 2px; border:1px solid var(--app-line);
+        background:var(--app-card); color:var(--claret); border-radius:999px; padding:7px 16px;
+        font-size:13px; font-weight:800; cursor:pointer; font-family:inherit; }
       .map-full{ position:fixed; inset:0; z-index:80; background:#141210; display:none; flex-direction:column; }
       .map-full.on{ display:flex; }
       .map-full-head{ display:flex; align-items:center; gap:8px; padding:12px 14px; color:#fff; }
@@ -3418,7 +3421,7 @@ html[data-appearance="dark"] .task-expired-toggle{ color:#f2a3ae; }
 .soudan-row{ font-size:13px; display:flex; gap:8px; }
 .soudan-row span{ color:var(--app-ink); opacity:.62; font-weight:700; flex:none; }
 .soudan-how{ font-size:13.5px; line-height:1.65; margin:8px 0 10px; color:var(--app-ink); }
-.soudan-link{ font-size:13px; font-weight:700; color:var(--claret); }
+.soudan-link{ font-size:13px; font-weight:700; color:var(--claret); } .soudan-extra{ margin-top:16px; border-top:1px dashed var(--app-line, #ddd); padding-top:16px; } .soudan-tag{ font-size:11px; font-weight:700; border:1.5px solid currentColor; border-radius:999px; padding:1px 8px; vertical-align:2px; }
 .soudan-link.sub{ font-size:12.5px; font-weight:600; }
 .soudan-list-row{ padding:8px 0; border-top:1px solid var(--app-line); }
 .soudan-list-row b{ display:flex; align-items:center; font-size:14px; }
@@ -5390,6 +5393,11 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               </div>
               
                 <p class="map-me-status" id="tabmap-me-status" aria-live="polite"></p>
+                <button type="button" class="geo-settings-btn" id="tabmap-open-settings" data-open-app-settings hidden>設定を開く</button>
+                <div id="tabmap-always-upgrade" hidden>
+                  <p class="src-note" style="margin-top:8px">位置情報が「アプリの使用中のみ許可」のため、アプリを閉じている間にキャンパスへ入っても出席を自動判定できません。「常に許可」にすると、キャンパスに入った時に自動で出席判定できます（常時追跡はしません。座標は保存・送信しません）。</p>
+                  <button type="button" class="geo-settings-btn" data-request-always>常に許可に変更する</button>
+                </div>
                 <p class="src-note" id="tabmap-me-legend" hidden>青い枠は、今日の授業がある建物です。</p>
                 
               <div class="finder-card">
@@ -7735,6 +7743,74 @@ window.__loadScriptOnce = function(src){
         chip.innerHTML = '<i aria-hidden="true"></i>' + label;
         chip.setAttribute("aria-label", "現在地：" + label);
       }
+      function geoAuthLabel(){
+        if (nativeFenceAuth === "always") return "常に許可";
+        if (nativeFenceAuth === "whenInUse") return "アプリの使用中のみ許可";
+        if (nativeFenceAuth === "denied") return "許可されていません";
+        if (nativeFenceAuth === "restricted") return "制限されています";
+        if (nativeFenceAuth === "notDetermined") return "未確認（まだ許可を求めていません）";
+        return geoPermDenied ? "許可されていません" : "未確認";
+      }
+      var geoAuthQueryAt = 0;
+      function refreshGeoAuthStatus(){
+        var plugin = campusFencePlugin();
+        if (!plugin || typeof plugin.getAuthorizationStatus !== "function") return;
+        var now = Date.now();
+        if (now - geoAuthQueryAt < 3000) return;
+        geoAuthQueryAt = now;
+        try {
+          plugin.getAuthorizationStatus().then(function(res){
+            if (res && typeof res.status === "string" && res.status !== nativeFenceAuth){
+              nativeFenceAuth = res.status;
+              var el = document.getElementById("geo-auth-status");
+              if (el) el.textContent = "位置情報の許可：" + geoAuthLabel();
+              renderMapMe();
+            }
+          }, function(){});
+        } catch (e) {}
+      }
+      function openAppSettings(){
+        var plugin = campusFencePlugin();
+        if (plugin && typeof plugin.openAppSettings === "function"){
+          try { plugin.openAppSettings(); return; } catch (e) {}
+        }
+        /* Web / 旧ビルド: 開けないので案内だけ出す */
+        geoMsg = "iPhoneの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」から、このアプリの位置情報を許可してください。";
+        renderGeoSettings();
+        var st = document.getElementById("tabmap-me-status");
+        if (st && !document.getElementById("geo-settings")) st.textContent = geoMsg;
+      }
+      document.addEventListener("click", function(ev){
+        var t = ev.target;
+        while (t && t !== document){
+          if (t.hasAttribute && t.hasAttribute("data-open-app-settings")){ openAppSettings(); return; }
+          if (t.hasAttribute && t.hasAttribute("data-request-always")){ requestAlwaysUpgrade(); return; }
+          t = t.parentNode;
+        }
+      });
+      function alwaysAskedKey(){ return "mikata-always-asked-v1" + (window.__fsUid ? "::" + window.__fsUid : ""); }
+      function alwaysAlreadyAsked(){
+        try { return !!(localStorage.getItem(alwaysAskedKey()) || localStorage.getItem("mikata-always-asked-v1")); }
+        catch (e) { return false; }
+      }
+      function markAlwaysAsked(){
+        try { localStorage.setItem(alwaysAskedKey(), "1"); localStorage.setItem("mikata-always-asked-v1", "1"); } catch (e) {}
+      }
+      function requestAlwaysUpgrade(){
+        /* iOS の「常に許可」への変更プロンプトは1回だけ。説明を読んで
+           ユーザーがタップした時だけ呼ぶ（起動時には絶対に呼ばない）。 */
+        markAlwaysAsked();
+        var plugin = campusFencePlugin();
+        if (!plugin || typeof plugin.requestAlwaysAuthorization !== "function"){
+          openAppSettings(); return;
+        }
+        try {
+          plugin.requestAlwaysAuthorization().then(function(res){
+            if (res && typeof res.status === "string") nativeFenceAuth = res.status;
+            renderGeoSettings(); renderMapMe();
+          }, function(){ renderGeoSettings(); renderMapMe(); });
+        } catch (e) { renderGeoSettings(); renderMapMe(); }
+      }
       function renderGeoSettings(){
         renderSettingValues();
         var box = document.getElementById("geo-settings");
@@ -7745,8 +7821,13 @@ window.__loadScriptOnce = function(src){
         if (nativeGeoPlugin()) html += '<p class="src-note" style="margin-top:8px">' + (nativePlatform() === "ios"
           ? 'アプリ版では、キャンパスに入ったときにだけ位置を確認して出席を記録します（常時追跡はしません。座標は保存・送信しません）。'
           : 'アプリ版では、閉じている間もキャンパス付近にいるかを確認して出席を記録します（座標は保存・送信しません）。') + '</p>';
-        if (nativeFenceAuth === "whenInUse") html += '<p class="src-note" style="margin-top:8px">位置情報が「アプリの使用中のみ許可」のため、アプリを閉じている間の自動記録は動きません。iPhoneの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」で、このアプリを「常に許可」にすると有効になります。</p>';
+        if (nativeFenceAuth === "whenInUse" && !alwaysAlreadyAsked()) html += '<p class="src-note" style="margin-top:8px">位置情報が「アプリの使用中のみ許可」のため、アプリを閉じている間にキャンパスへ入っても出席を自動判定できません。「常に許可」にすると、キャンパスに入った時に自動で出席判定できます（常時追跡はしません。座標は保存・送信しません）。</p>' +
+          '<button type="button" class="geo-settings-btn" data-request-always>常に許可に変更する</button>';
+        else if (nativeFenceAuth === "whenInUse") html += '<p class="src-note" style="margin-top:8px">位置情報が「アプリの使用中のみ許可」のため、アプリを閉じている間の自動記録は動きません。下の「設定を開く」から、このアプリを「常に許可」にすると有効になります。</p>';
+        html += '<p class="src-note" style="margin-top:10px" id="geo-auth-status">位置情報の許可：' + geoAuthLabel() + '</p>' +
+          '<button type="button" class="geo-settings-btn" data-open-app-settings>設定を開く</button>';
         box.innerHTML = html;
+        refreshGeoAuthStatus();
         var master = document.getElementById("geo-master");
         if (master) master.addEventListener("click", function(){
           if (geoEnabled){
@@ -7763,14 +7844,18 @@ window.__loadScriptOnce = function(src){
           geoEnabled = true; geoMsg = "";
           renderGeoSettings(); renderGeoChip(); renderMapMe(); __save();
           nativeGeoSync();
-          geoFetchPosition(true);
+          if (!requestNativeCurrentFix(false)) geoFetchPosition(true);
         });
       }
       /* 位置の実測はこの関数だけが行う。呼ばれるのは「設定で ON にした
          瞬間」「ON のままアプリを開いた時」「ON のまま一定間隔が空いた時」
          だけ。watchPosition のような常時監視はしない。 */
-      function geoFetchPosition(fromToggle){
-        if (nativeGeoPlugin()) return; /* 起動高速化（2026-12-09）：ネイティブはプラグインが測位を届けるため Web 測位は呼ばない */
+      function geoFetchPosition(fromToggle, forceWeb){
+        /* 起動高速化（2026-12-09）：ネイティブは通常プラグインが測位を届けるため
+           Web 測位は呼ばない。ただしマップ表示時の明示要求でネイティブ測位が
+           失敗／不在だった場合だけ forceWeb で Web 測位に倒す（2026-12-12：
+           倒し先が無く「位置情報未取得です。」のまま固まる不具合の修正）。 */
+        if (!forceWeb && nativeGeoPlugin()) return;
         if (!navigator.geolocation){
           /* ネイティブ版はプラグイン経由で測位できるため、その場合は
              「使えません」とは言わない（測位はプラグインが届ける） */
@@ -7784,14 +7869,23 @@ window.__loadScriptOnce = function(src){
           __save();
           nativeGeoSync();
         }, function(err){
+          if (forceWeb && nativeGeoPlugin()){
+            /* ネイティブ測位の失敗を受けた Web フォールバックの失敗。
+               Web 側の拒否はネイティブ許可の有無と一致しないことがあるため
+               設定（geoEnabled）は落とさず、取得失敗として表示する。 */
+            geoFixFailed = true;
+            renderGeoSettings(); renderGeoChip(); renderMapMe();
+            return;
+          }
           if (err && err.code === 1){ /* PERMISSION_DENIED: 許可が無い／取り消された */
             geoEnabled = false; geoKnown = false; geoOnCampus = false;
             nativeGeoStop();
             geoPermDenied = true;
             geoMsg = "位置情報の許可が必要です。ブラウザの設定で許可してから、もう一度オンにしてください。";
             __save();
-          } else if (fromToggle){
-            geoMsg = "位置情報を取得できませんでした。もう一度お試しください。";
+          } else {
+            geoFixFailed = true;
+            if (fromToggle) geoMsg = "位置情報を取得できませんでした。もう一度お試しください。";
           }
           renderGeoSettings(); renderGeoChip(); renderMapMe();
         }, { timeout: 10000, maximumAge: 60000 });
@@ -7803,6 +7897,8 @@ window.__loadScriptOnce = function(src){
         geoLastCheck = Date.now();
         /* 座標はマップ表示のためメモリにだけ保持する。保存・送信はしない */
         geoLastLat = pos.coords.latitude; geoLastLon = pos.coords.longitude; geoPermDenied = false;
+        geoLastAccuracy = (typeof pos.coords.accuracy === "number") ? pos.coords.accuracy : null;
+        geoFixFailed = false;
         renderGeoChip();
         renderMapMe();
         maybeAutoRecordAttendance();
@@ -7921,7 +8017,7 @@ window.__loadScriptOnce = function(src){
          経由で applyGeoPosition に流すため、表示・出席の意味は従来と同一。
          プラグイン／メソッドが無い旧ビルド・Web では false を返し、呼び出し
          側が従来動作（geoFetchPosition）に倒す。 */
-      function requestNativeCurrentFix(){
+      function requestNativeCurrentFix(allowWebFallback){
         if (!geoEnabled || nativeCurrentFixInFlight) return false;
         var plugin = campusFencePlugin();
         if (!plugin || typeof plugin.requestCurrentFix !== "function") return false;
@@ -7931,19 +8027,40 @@ window.__loadScriptOnce = function(src){
           if (!p || typeof p.then !== "function"){ nativeCurrentFixInFlight = false; return false; }
           p.then(function(fix){
             nativeCurrentFixInFlight = false;
-            handleFenceFix(fix);
+            handleFenceFix(fix, allowWebFallback);
           }, function(){
             nativeCurrentFixInFlight = false;
+            if (allowWebFallback) geoFetchPosition(false, true);
+            else { geoFixFailed = true; renderMapMe(); }
           });
           return true;
         } catch (e) { nativeCurrentFixInFlight = false; return false; }
       }
-      function handleFenceFix(ev){
+      function handleFenceFix(ev, allowWebFallback){
         if (!geoEnabled) return; /* OFF の間に届いた分は処理しない */
-        if (!ev || typeof ev.latitude !== "number" || typeof ev.longitude !== "number") return;
-        if (typeof ev.accuracy === "number" && ev.accuracy > 250) return; /* 粗すぎる測位は記録に使わない（分からなければ記録しない） */
+        if (ev && (ev.auth === "denied" || ev.auth === "restricted")){
+          /* ネイティブ側で許可が無い：マップに理由を出す（未取得のままにしない） */
+          geoPermDenied = true; nativeFenceAuth = ev.auth;
+          renderGeoSettings(); renderMapMe();
+          return;
+        }
+        if (!ev || typeof ev.latitude !== "number" || typeof ev.longitude !== "number"){
+          /* 測位できなかった（タイムアウト等）。マップ表示時の明示要求なら
+             Web 測位に倒し、それでも駄目なら取得失敗を表示する。 */
+          if (allowWebFallback) geoFetchPosition(false, true);
+          return;
+        }
+        if (typeof ev.accuracy === "number" && ev.accuracy > 250){
+          /* 粗すぎる測位（おおよその位置のみ許可・屋内など）は出席判定・
+             自動記録には使わない。ただしマップ表示には使う：捨てると
+             許可があっても「位置情報未取得です。」のまま固まってしまう。 */
+          geoLastLat = ev.latitude; geoLastLon = ev.longitude;
+          geoLastAccuracy = ev.accuracy; geoPermDenied = false; geoFixFailed = false;
+          renderMapMe();
+          return;
+        }
         /* ワンショット実測を Web 測位と同じ形に包んで同じ経路へ */
-        applyGeoPosition({ coords: { latitude: ev.latitude, longitude: ev.longitude } });
+        applyGeoPosition({ coords: { latitude: ev.latitude, longitude: ev.longitude, accuracy: ev.accuracy } });
       }
       function attachFenceListener(plugin){
         if (nativeFenceListening || typeof plugin.addListener !== "function") return;
@@ -7951,7 +8068,7 @@ window.__loadScriptOnce = function(src){
         try {
           plugin.addListener("fenceEnter", handleFenceFix);
           plugin.addListener("fenceAuth", function(ev){
-            if (ev && typeof ev.status === "string"){ nativeFenceAuth = ev.status; renderGeoSettings(); }
+            if (ev && typeof ev.status === "string"){ nativeFenceAuth = ev.status; renderGeoSettings(); renderMapMe(); }
           });
         } catch (e) { nativeFenceListening = false; }
       }
@@ -8056,6 +8173,8 @@ window.__loadScriptOnce = function(src){
          キャンパス中心 GEO_CAMPUS は画像中央（50%, 50%）に対応する。 */
       var MAP_GEO_BOX = { latMin: 35.6802, latMax: 35.6892, lonMin: 139.7268, lonMax: 139.7378 };
       var geoLastLat = null, geoLastLon = null; /* 直近の実測（メモリのみ・保存しない） */
+      var geoLastAccuracy = null; /* 直近の実測の精度(m)。250超は表示専用（出席判定に使わない） */
+      var geoFixFailed = false;   /* 直近の明示測位が失敗した（未取得と区別して表示する） */
       var geoPermDenied = false;
       function mapProject(lat, lon){
         return {
@@ -8111,7 +8230,9 @@ window.__loadScriptOnce = function(src){
             els.pin.style.display = "";
             els.pin.style.left = pp.x + "%"; els.pin.style.top = pp.y + "%";
             els.pin.classList.toggle("out", state !== "in");
-            els.pin.querySelector(".map-me-tag").textContent = (state === "in") ? "出席圏内" : "圏外";
+            els.pin.querySelector(".map-me-tag").textContent =
+              (typeof geoLastAccuracy === "number" && geoLastAccuracy > 250) ? "おおよそ" :
+              (state === "in") ? "出席圏内" : "圏外";
           }
         });
         var st = document.getElementById("tabmap-me-status");
@@ -8119,11 +8240,19 @@ window.__loadScriptOnce = function(src){
           st.textContent =
             (state === "denied" || (state === "off" && geoPermDenied)) ? "位置情報の許可がないため、現在地を表示できません。" :
             state === "off" ? "位置情報をONにすると現在地が表示されます（設定の「出欠の自動記録」）。" :
-            state === "nofix" ? "位置情報未取得です。" :
+            state === "nofix" ? (geoFixFailed ? "位置情報を取得できませんでした。マップを開き直すと再試行します。" : "位置情報未取得です。") :
             state === "far" ? "現在地はマップの範囲外です（出席圏外）。ピンは最寄りの端に表示しています。" :
+            (typeof geoLastAccuracy === "number" && geoLastAccuracy > 250) ? "現在地はおおよその位置です（精度が低いため出席判定には使いません）。" :
             state === "in" ? "現在地：出席圏内（四谷キャンパス内）です。" :
             "現在地：出席圏外（四谷キャンパスの外）です。";
         }
+        var sb = document.getElementById("tabmap-open-settings");
+        if (sb) sb.hidden = !(state === "denied" || (state === "off" && geoPermDenied) ||
+          nativeFenceAuth === "denied" || nativeFenceAuth === "restricted" ||
+          (nativeFenceAuth === "whenInUse" && alwaysAlreadyAsked()) ||
+          (state === "nofix" && geoFixFailed));
+        var au = document.getElementById("tabmap-always-upgrade");
+        if (au) au.hidden = !(nativeFenceAuth === "whenInUse" && !alwaysAlreadyAsked());
         renderMapTodayBldgs();
       }
       /* 今日の授業（休講を除く）の建物を青枠で示す。教室→建物の解決は
@@ -8142,10 +8271,15 @@ window.__loadScriptOnce = function(src){
         if (lg) lg.hidden = true;
       }
       function mapGeoOnOpen(){
+        if (geoEnabled && nativeCurrentFixNeeded()) geoFixFailed = false;
         renderMapMe();
         if (!geoEnabled) return;
-        if (nativeCurrentFixNeeded() && requestNativeCurrentFix()) return;
-        geoFetchPosition(false);
+        if (!nativeCurrentFixNeeded()) return; /* 直近の実測がまだ新しい */
+        if (requestNativeCurrentFix(true)) return;
+        /* プラグイン／メソッドが無いビルドでも Web 測位で現在地を出す
+           （従来は geoFetchPosition がネイティブ判定で即 return し、
+           「位置情報未取得です。」のまま固まっていた）。 */
+        geoFetchPosition(false, true);
       }
 
       /* ---------- color customization (in-memory only, resets on reload) ---------- */
@@ -15791,7 +15925,7 @@ function __splitGrading(rows){
       var SOUDAN_ITEMS = [
         { dkey:"gakuji", desk:"学事センター／アカデミック・アドバイザー", place:"学事センター：2号館1階", how:"手続きや制度のことは学事センターへ。履修計画・成績など学習全般の相談は、各学科のアカデミック・アドバイザーやクラス主任（教員）が受けています", url:"https://piloti.sophia.ac.jp/jpn/academic/", link:"授業履修／教務（Piloti）を開く", sub:"https://www.sophia.ac.jp/jpn/campuslife/soudan/#study", subLink:"公式ページの「学業・留学など」へ" },
         { dkey:"gakuji", desk:"学事センター", place:"2号館1階", how:"学籍（休学・退学など）・学費・証明書の窓口です。証明書はオンライン申請や自動発行機も使えます", url:"https://piloti.sophia.ac.jp/jpn/academic/", link:"授業履修／教務（Piloti）を開く", sub:"https://www.sophia.ac.jp/jpn/campuslife/soudan/#study", subLink:"公式ページの「学業・留学など」へ" },
-        { dkey:"global", desk:"グローバル教育センター", place:"2号館1階", how:"職員への相談は2号館1階・予約不要（平日の授業日10:00〜11:30／12:30〜15:30）。専門の留学カウンセラーはLLC（6号館1階）で予約制。語学の学びの相談もLLCです", url:"https://piloti.sophia.ac.jp/jpn/studyabroad/international/studyabroad-counseling/study-abroad-counseling", link:"留学カウンセリング（Piloti）を開く", sub:"https://www.sophia.ac.jp/jpn/campuslife/soudan/#study", subLink:"公式ページの「学業・留学など」へ" },
+        { dkey:"global", desk:"グローバル教育センター", place:"2号館1階", how:"職員への相談は2号館1階・予約不要（平日の授業日10:00〜11:30／12:30〜15:30）。専門の留学カウンセラーはLLC（6号館1階）で予約制。語学の学びの相談もLLCです", url:"https://piloti.sophia.ac.jp/jpn/studyabroad/international/studyabroad-counseling/study-abroad-counseling", link:"留学カウンセリング（Piloti）を開く", sub:"https://www.sophia.ac.jp/jpn/campuslife/soudan/#study", subLink:"公式ページの「学業・留学など」へ", extra:{ dkey:"mikata", desk:"留学生のミカタ", place:"オンライン（LINE・Zoom）", how:"フィリピン・セブ島専門の留学エージェント（学外サービス）。お客様からの手数料は0円で、1週間から留学できます。学校選び・費用の相談と見積もりは無料です", url:"https://ryugakuseinomikata.com/", link:"留学生のミカタの公式サイトを開く", sub:"https://lin.ee/qZWPiWD", subLink:"公式LINEで無料相談する" } },
         { dkey:"gakusei", desk:"学生センター", place:"2号館1階", how:"窓口・相談フォーム・電話で申し込めます（平日10:00〜11:30／12:30〜15:30）。課外活動・寮のほか、対人トラブルなど学生生活の困りごとも相談できます", url:"https://piloti.sophia.ac.jp/jpn/studentsupport/centerforstudentaffairs/", link:"学生センターの学生相談（Piloti）を開く", sub:"https://www.sophia.ac.jp/jpn/campuslife/soudan/#studentlife", subLink:"公式ページの「課外活動・奨学金・寮」へ" },
         { dkey:"career", desk:"キャリアセンター", place:"2号館1階", how:"個別相談はWeb（WEBキャリアセンター）から申し込みます。就活年次でなくても、1年生から利用できます", url:"https://piloti.sophia.ac.jp/jpn/career/", link:"キャリア・就職支援（Piloti）を開く", sub:"https://www.sophia.ac.jp/jpn/campuslife/soudan/#career", subLink:"公式ページの「就職・進路」へ" },
         { dkey:"health", desk:"健康支援（ウェルネスセンター）", place:"ホフマン・ホール2階", how:"平日9:30〜11:30／12:30〜17:00。医師との面談は予約制（窓口か電話で予約）。応急処置は昼休み時間も対応しています", url:"https://piloti.sophia.ac.jp/jpn/soudan/healthcare/service/", link:"健康支援の利用案内（Piloti）を開く", sub:"https://www.sophia.ac.jp/jpn/campuslife/soudan/#bodyandmind", subLink:"公式ページの「心と身体」へ" },
@@ -15810,6 +15944,7 @@ function __splitGrading(rows){
         counsel: { hours:"平日9:30〜11:30／13:00〜16:30（予約制）", ranges:[[570,690],[780,990]] },
         special: { hours:"対応 平日10:00〜11:30／12:30〜17:00", ranges:[[600,690],[750,1020]] },
         harass:  { hours:"申込制（Web Pilotiから）", ranges:null, neutral:"申込制" },
+        mikata:  { hours:"対応 8:00〜24:00", ranges:null, neutral:"オンライン" },
         nandemo: { hours:"申込制（Web Pilotiから）", ranges:null, neutral:"申込制" }
       };
       function soudanStatus(key){
@@ -15855,7 +15990,13 @@ function __splitGrading(rows){
             '<div class="soudan-row"><span>受付時間</span><b>' + (SOUDAN_DESKS[item.dkey] ? SOUDAN_DESKS[item.dkey].hours : '') + '</b></div>' +
             '<p class="soudan-how">' + item.how + '</p>' +
             '<a class="soudan-link" href="' + item.url + '" target="_blank" rel="noopener">' + item.link + '</a>' +
-            (item.sub ? '<br /><a class="soudan-link sub" href="' + item.sub + '" target="_blank" rel="noopener">' + item.subLink + '</a>' : '');
+            (item.sub ? '<br /><a class="soudan-link sub" href="' + item.sub + '" target="_blank" rel="noopener">' + item.subLink + '</a>' : '') +
+            (item.extra ? '<div class="soudan-extra"><div class="soudan-desk"><span>' + item.extra.desk + ' <span class="soudan-tag">学外</span></span>' + soudanBadgeHTML(item.extra.dkey) + '</div>' +
+            '<div class="soudan-row"><span>場所・申込</span><b>' + item.extra.place + '</b></div>' +
+            '<div class="soudan-row"><span>受付時間</span><b>' + (SOUDAN_DESKS[item.extra.dkey] ? SOUDAN_DESKS[item.extra.dkey].hours : '') + '</b></div>' +
+            '<p class="soudan-how">' + item.extra.how + '</p>' +
+            '<a class="soudan-link" href="' + item.extra.url + '" target="_blank" rel="noopener">' + item.extra.link + '</a>' +
+            (item.extra.sub ? '<br /><a class="soudan-link sub" href="' + item.extra.sub + '" target="_blank" rel="noopener">' + item.extra.subLink + '</a>' : '') + '</div>' : '');
           box.classList.add("on");
         });
       });
