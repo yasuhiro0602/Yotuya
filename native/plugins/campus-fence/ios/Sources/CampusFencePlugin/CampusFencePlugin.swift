@@ -840,18 +840,27 @@ final class CampusMonitorHelper {
         eventsTask = Task { [weak self] in
             guard let self = self else { return }
             let monitor = await self.ensureMonitor(latitude: latitude, longitude: longitude, radius: radius)
-            for await event in await monitor.events {
-                let kind: String
-                switch event.state {
-                case .satisfied: kind = "entry"
-                case .unsatisfied: kind = "exit"
-                default: continue
+            // CLMonitor.Events is a THROWING async sequence: iterating
+            // it requires `try`, and the thrown error must be handled
+            // (round 56 CI: 843:17 "call can throw, but the error is
+            // not handled"). On error the stream is dead; clear
+            // eventsTask so a later start() can subscribe again.
+            do {
+                for try await event in await monitor.events {
+                    let kind: String
+                    switch event.state {
+                    case .satisfied: kind = "entry"
+                    case .unsatisfied: kind = "exit"
+                    default: continue
+                    }
+                    let timeMs = Int(event.date.timeIntervalSince1970 * 1000)
+                    let handler = self.onEvent
+                    DispatchQueue.main.async {
+                        handler?(kind, timeMs)
+                    }
                 }
-                let timeMs = Int(event.date.timeIntervalSince1970 * 1000)
-                let handler = self.onEvent
-                DispatchQueue.main.async {
-                    handler?(kind, timeMs)
-                }
+            } catch {
+                self.eventsTask = nil
             }
         }
     }
