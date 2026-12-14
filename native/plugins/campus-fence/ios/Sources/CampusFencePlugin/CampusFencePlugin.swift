@@ -863,6 +863,9 @@ actor CampusMonitorHelper {
     /// nil-check and the assignment), which the actor serializes.
     private var monitorTask: Task<CLMonitor, Never>?
     private var eventsTask: Task<Void, Never>?
+    /// Incremented on every start()/stop() so a stale events consumer
+    /// winding down can tell it no longer owns `eventsTask`.
+    private var eventsGeneration = 0
     /// CLServiceSession (iOS 18+), boxed as Any so this iOS 17 actor
     /// needs no iOS 18-annotated stored property.
     private var sessionHolder: Any?
@@ -877,39 +880,58 @@ actor CampusMonitorHelper {
     /// and starts consuming the events stream. Safe to call repeatedly.
     func start(latitude: Double, longitude: Double, radius: Double) {
         if eventsTask != nil { return }
+        eventsGeneration += 1
+        let generation = eventsGeneration
         eventsTask = Task { [weak self] in
-            guard let self = self else { return }
-            let monitor = await self.ensureMonitor(latitude: latitude, longitude: longitude, radius: radius)
-            // CLMonitor.Events is a THROWING async sequence: iterating
-            // it requires `try`, and the thrown error must be handled
-            // (round 56 CI: 843:17 "call can throw, but the error is
-            // not handled"). Whether the stream ends by error or by
-            // finishing, clear eventsTask afterwards so a later
-            // start() can subscribe again instead of leaving a dead
-            // task registered as "running".
-            do {
-                for try await event in await monitor.events {
-                    let kind: String
-                    switch event.state {
-                    case .satisfied: kind = "entry"
-                    case .unsatisfied: kind = "exit"
-                    default: continue
-                    }
-                    let timeMs = Int(event.date.timeIntervalSince1970 * 1000)
-                    let handler = self.onEvent
-                    DispatchQueue.main.async {
-                        handler(kind, timeMs)
-                    }
+            await self?.consumeEvents(latitude: latitude, longitude: longitude, radius: radius, generation: generation)
+        }
+    }
+
+    /// Consumes the monitor's events stream. This is an actor-isolated
+    /// method: the round 59 form ran the loop inside the Task closure
+    /// itself, but a Task closure created here is a NONISOLATED context
+    /// (verified with a real swiftc: mutating `eventsTask` at the end
+    /// of the loop was a hard error "actor-isolated property
+    /// 'eventsTask' can not be mutated from a nonisolated context",
+    /// and reading `onEvent` was an un-awaited async access). Running
+    /// the loop in an isolated method makes every state access local.
+    private func consumeEvents(latitude: Double, longitude: Double, radius: Double, generation: Int) async {
+        let monitor = await ensureMonitor(latitude: latitude, longitude: longitude, radius: radius)
+        // CLMonitor.Events is a THROWING async sequence: iterating
+        // it requires `try`, and the thrown error must be handled
+        // (round 56 CI: 843:17 "call can throw, but the error is
+        // not handled"). Whether the stream ends by error or by
+        // finishing, clear eventsTask afterwards so a later
+        // start() can subscribe again instead of leaving a dead
+        // task registered as "running" — but only if this consumer
+        // is still the current generation (a stop()/start() cycle
+        // must not have its fresh task's handle cleared by the old
+        // consumer winding down).
+        do {
+            for try await event in await monitor.events {
+                let kind: String
+                switch event.state {
+                case .satisfied: kind = "entry"
+                case .unsatisfied: kind = "exit"
+                default: continue
                 }
-            } catch {
-                // Stream is dead; fall through to the clear below.
+                let timeMs = Int(event.date.timeIntervalSince1970 * 1000)
+                let handler = onEvent
+                DispatchQueue.main.async {
+                    handler(kind, timeMs)
+                }
             }
-            self.eventsTask = nil
+        } catch {
+            // Stream is dead; fall through to the clear below.
+        }
+        if eventsGeneration == generation {
+            eventsTask = nil
         }
     }
 
     /// Stops consuming events and removes the condition.
     func stop() {
+        eventsGeneration += 1
         eventsTask?.cancel()
         eventsTask = nil
         if let monitor = monitor {
