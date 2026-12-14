@@ -80,13 +80,16 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     private let defaultsSLCKey = "campusFence.slc.v1"
     private let defaultsMonitorKey = "campusFence.clmonitor.v1"
 
-    /// CLMonitor (iOS 17+) holder. Stored as Any because the type does
-    /// not exist on the iOS 15 deployment target; every access is inside
-    /// an #available(iOS 17.0, *) block. Exactly one monitor instance per
-    /// process (a second CLMonitor with the same name is unsupported).
-    private var monitorHolder: Any?
-    private var monitorTaskHolder: Any?
-    private var serviceSessionHolder: Any?
+    /// CLMonitor (iOS 17+) helper holder. Stored as Any because the
+    /// helper type does not exist on the iOS 15 deployment target;
+    /// every access is inside an @available(iOS 17.0, *) helper method
+    /// below. ALL CLMonitor API interaction lives inside
+    /// CampusMonitorHelper (end of this file) — the plugin class itself
+    /// never names the CLMonitor type, never awaits, and never calls an
+    /// @available method from inside a closure. (Round 56: the round 55
+    /// inline version failed CI SwiftCompile; this isolation is the
+    /// conservative form.)
+    private var monitorHelperHolder: Any?
     private var monitorActive = false
     private let monitorName = "campusFenceMonitor"
     private let monitorConditionId = "campus-center"
@@ -218,7 +221,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     @objc func ackPresence(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return call.resolve(["remaining": 0]) }
-            let upTo = Self.doubleValue(call.getValue("upToId")) ?? 0
+            let upTo = call.getDouble("upToId") ?? 0
             let kept = self.storedPresence().filter { (Self.doubleValue($0["id"]) ?? 0) > upTo }
             UserDefaults.standard.set(kept, forKey: self.defaultsPresenceKey)
             call.resolve(["remaining": kept.count])
@@ -475,37 +478,46 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         UserDefaults.standard.set(all, forKey: defaultsPresenceKey)
     }
 
-    // MARK: - CLMonitor (round 55, iOS 17+)
+    // MARK: - CLMonitor (round 55, iOS 17+; isolated round 56)
+    //
+    // All CLMonitor API use lives in CampusMonitorHelper (end of file).
+    // The methods below are the plugin-side glue only: runtime guards,
+    // plain-value hand-off, and CAPPluginCall resolution. No CLMonitor
+    // type is named here, no @available method is called from a
+    // closure, and nothing in this class awaits.
 
-    /// Creates (or returns) the single CLMonitor for this process and
-    /// makes sure the campus-center condition is registered. The centre
-    /// region comes from the persisted fences (id "campus-center"),
-    /// falling back to the first fence.
-    @available(iOS 17.0, *)
-    private func ensureMonitor() async -> CLMonitor? {
-        if let existing = monitorHolder as? CLMonitor { return existing }
-        if #available(iOS 18.0, *) {
-            // Background event delivery on iOS 18+ expects the app to
-            // hold a service session for Always access.
-            if serviceSessionHolder == nil {
-                serviceSessionHolder = CLServiceSession(authorization: .always)
-            }
-        }
-        let monitor = await CLMonitor(monitorName)
-        monitorHolder = monitor
+    /// The campus-center condition's geometry as plain values, from
+    /// the persisted fences (id "campus-center"), falling back to the
+    /// first fence and then to the campus centre.
+    private func monitorGeometry() -> (lat: Double, lon: Double, radius: Double) {
         let regions = persistedRegions()
         let center = regions.first(where: { ($0["id"] as? String) == monitorConditionId }) ?? regions.first
         let lat = center.flatMap { Self.doubleValue($0["latitude"] ?? $0["lat"]) } ?? 35.6847
         let lon = center.flatMap { Self.doubleValue($0["longitude"] ?? $0["lon"]) } ?? 139.7323
         let radius = center.flatMap { Self.doubleValue($0["radiusM"] ?? $0["radius"]) } ?? 560
-        let ids = await monitor.identifiers
-        if !ids.contains(monitorConditionId) {
-            let condition = CLMonitor.CircularGeographicCondition(
-                center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
-                radius: radius)
-            await monitor.add(condition, identifier: monitorConditionId)
+        return (lat, lon, radius)
+    }
+
+    @available(iOS 17.0, *)
+    private func monitorHelper() -> CampusMonitorHelper {
+        if let existing = monitorHelperHolder as? CampusMonitorHelper {
+            return existing
         }
-        return monitor
+        let helper = CampusMonitorHelper(name: monitorName, conditionId: monitorConditionId)
+        helper.onEvent = { [weak self] kind, timeMs in
+            guard let self = self else { return }
+            if kind == "entry" {
+                // Persist with the EVENT's date first: even if the
+                // fix below never lands, the entry fact and its true
+                // time survive for the JS reconcile.
+                self.persistPresenceAt(regionId: self.monitorConditionId, kind: "entry", timeMs: timeMs)
+                self.handleEntry(regionId: self.monitorConditionId)
+            } else if kind == "exit" {
+                self.persistPresenceAt(regionId: self.monitorConditionId, kind: "exit", timeMs: timeMs)
+            }
+        }
+        monitorHelperHolder = helper
+        return helper
     }
 
     /// Starts CLMonitor alongside the fences when attendance is enabled
@@ -513,48 +525,26 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     /// record keeping need Always; under WhenInUse the fences +
     /// requestState fallback already cover the launch path).
     private func startMonitorIfAppropriate() {
-        guard #available(iOS 17.0, *) else { return }
         guard UserDefaults.standard.bool(forKey: defaultsEnabledKey) else { return }
         guard manager.authorizationStatus == .authorizedAlways else { return }
         guard !monitorActive else { return }
-        monitorActive = true
-        UserDefaults.standard.set(true, forKey: defaultsMonitorKey)
-        let task = Task { [weak self] in
-            guard let self = self else { return }
-            guard let monitor = await self.ensureMonitor() else { return }
-            for await event in await monitor.events {
-                let state = event.state
-                let timeMs = Int(event.date.timeIntervalSince1970 * 1000)
-                DispatchQueue.main.async { [weak self] in
-                    guard let self = self else { return }
-                    if state == .satisfied {
-                        // Persist with the EVENT's date first: even if
-                        // the fix below never lands, the entry fact and
-                        // its true time survive for the JS reconcile.
-                        self.persistPresenceAt(regionId: self.monitorConditionId, kind: "entry", timeMs: timeMs)
-                        self.handleEntry(regionId: self.monitorConditionId)
-                    } else if state == .unsatisfied {
-                        self.persistPresenceAt(regionId: self.monitorConditionId, kind: "exit", timeMs: timeMs)
-                    }
-                }
-            }
+        if #available(iOS 17.0, *) {
+            monitorActive = true
+            UserDefaults.standard.set(true, forKey: defaultsMonitorKey)
+            let g = monitorGeometry()
+            monitorHelper().start(latitude: g.lat, longitude: g.lon, radius: g.radius)
         }
-        monitorTaskHolder = task
     }
 
     private func stopMonitor() {
         UserDefaults.standard.set(false, forKey: defaultsMonitorKey)
         monitorActive = false
-        guard #available(iOS 17.0, *) else { return }
-        if let task = monitorTaskHolder as? Task<Void, Never> {
-            task.cancel()
+        if #available(iOS 17.0, *) {
+            if let helper = monitorHelperHolder as? CampusMonitorHelper {
+                helper.stop()
+            }
         }
-        monitorTaskHolder = nil
-        if let monitor = monitorHolder as? CLMonitor {
-            Task { await monitor.remove(monitorConditionId) }
-        }
-        monitorHolder = nil
-        serviceSessionHolder = nil
+        monitorHelperHolder = nil
     }
 
     /// CLMonitor record for the campus-center condition: the last
@@ -563,34 +553,25 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
     /// judgement. Note the platform semantics: an event becomes the
     /// record's lastEvent only after it has been delivered through the
     /// events stream, so a still-pending transition is reported by the
-    /// events consumer above (which persists it), not by this call.
+    /// events consumer in CampusMonitorHelper (which persists it),
+    /// not by this call.
     @objc func getMonitorState(_ call: CAPPluginCall) {
-        guard #available(iOS 17.0, *) else {
-            return call.resolve(["state": "unsupported"])
-        }
-        startMonitorIfAppropriate()
-        Task { [weak self] in
-            guard let self = self else { return call.resolve(["state": "unknown"]) }
-            guard UserDefaults.standard.bool(forKey: self.defaultsEnabledKey),
-                  self.manager.authorizationStatus == .authorizedAlways,
-                  let monitor = await self.ensureMonitor() else {
+        if #available(iOS 17.0, *) {
+            startMonitorIfAppropriate()
+            guard UserDefaults.standard.bool(forKey: defaultsEnabledKey),
+                  manager.authorizationStatus == .authorizedAlways else {
                 return call.resolve(["state": "unknown"])
             }
-            if let record = await monitor.record(for: self.monitorConditionId) {
-                let ev = record.lastEvent
-                let stateStr: String
-                switch ev.state {
-                case .satisfied: stateStr = "satisfied"
-                case .unsatisfied: stateStr = "unsatisfied"
-                default: stateStr = "unknown"
+            let g = monitorGeometry()
+            monitorHelper().fetchLastState(latitude: g.lat, longitude: g.lon, radius: g.radius) { state, timeMs in
+                if state == "unknown" {
+                    call.resolve(["state": "unknown"])
+                } else {
+                    call.resolve(["state": state, "time": NSNumber(value: timeMs)])
                 }
-                call.resolve([
-                    "state": stateStr,
-                    "time": NSNumber(value: Int(ev.date.timeIntervalSince1970 * 1000))
-                ])
-            } else {
-                call.resolve(["state": "unknown"])
             }
+        } else {
+            call.resolve(["state": "unsupported"])
         }
     }
 
@@ -815,5 +796,126 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         if let double = value as? Double { return double }
         if let int = value as? Int { return Double(int) }
         return nil
+    }
+}
+
+// MARK: - CLMonitor helper (iOS 17+)
+
+/// Owns every CLMonitor interaction for CampusFencePlugin.
+///
+/// Round 56 isolation: the round 55 build failed CI SwiftCompile with
+/// the CLMonitor code inline in the plugin class (an @available async
+/// method returning the actor, called from Task closures inside
+/// runtime-guarded — but not availability-annotated — plugin methods,
+/// plus casts to the CLMonitor type in a non-annotated function).
+/// Here the whole surface is one @available class: the monitor is a
+/// stored property (no Any boxing, no casts), async work starts in
+/// plain internal Tasks, and the plugin only ever sees plain values
+/// (latitude/longitude/radius in, kind+timeMs / state+timeMs out,
+/// always delivered on the main queue).
+@available(iOS 17.0, *)
+final class CampusMonitorHelper {
+    /// Called on the main queue for each monitor event: kind is
+    /// "entry" (condition satisfied) or "exit" (unsatisfied), timeMs
+    /// is the EVENT's own date (the actual transition time).
+    var onEvent: ((String, Int) -> Void)?
+
+    private let name: String
+    private let conditionId: String
+    private var monitor: CLMonitor?
+    private var eventsTask: Task<Void, Never>?
+    /// CLServiceSession (iOS 18+), boxed as Any so this iOS 17 class
+    /// needs no iOS 18-annotated stored property.
+    private var sessionHolder: Any?
+
+    init(name: String, conditionId: String) {
+        self.name = name
+        self.conditionId = conditionId
+    }
+
+    /// Creates the monitor (once), registers the condition if needed,
+    /// and starts consuming the events stream. Safe to call repeatedly.
+    func start(latitude: Double, longitude: Double, radius: Double) {
+        if eventsTask != nil { return }
+        eventsTask = Task { [weak self] in
+            guard let self = self else { return }
+            let monitor = await self.ensureMonitor(latitude: latitude, longitude: longitude, radius: radius)
+            for await event in await monitor.events {
+                let kind: String
+                switch event.state {
+                case .satisfied: kind = "entry"
+                case .unsatisfied: kind = "exit"
+                default: continue
+                }
+                let timeMs = Int(event.date.timeIntervalSince1970 * 1000)
+                let handler = self.onEvent
+                DispatchQueue.main.async {
+                    handler?(kind, timeMs)
+                }
+            }
+        }
+    }
+
+    /// Stops consuming events and removes the condition.
+    func stop() {
+        eventsTask?.cancel()
+        eventsTask = nil
+        if let monitor = monitor {
+            let id = conditionId
+            Task { await monitor.remove(id) }
+        }
+        monitor = nil
+        sessionHolder = nil
+    }
+
+    /// Reads the condition's record and reports its lastEvent as
+    /// (state, timeMs) on the main queue; ("unknown", 0) when there is
+    /// no record yet.
+    func fetchLastState(latitude: Double, longitude: Double, radius: Double,
+                        completion: @escaping (String, Int) -> Void) {
+        Task { [weak self] in
+            guard let self = self else {
+                DispatchQueue.main.async { completion("unknown", 0) }
+                return
+            }
+            let monitor = await self.ensureMonitor(latitude: latitude, longitude: longitude, radius: radius)
+            var state = "unknown"
+            var timeMs = 0
+            if let record = await monitor.record(for: self.conditionId) {
+                let ev = record.lastEvent
+                switch ev.state {
+                case .satisfied: state = "satisfied"
+                case .unsatisfied: state = "unsatisfied"
+                default: state = "unknown"
+                }
+                timeMs = Int(ev.date.timeIntervalSince1970 * 1000)
+            }
+            DispatchQueue.main.async {
+                completion(state, timeMs)
+            }
+        }
+    }
+
+    /// Returns the process's single monitor, creating it (and the
+    /// condition, and on iOS 18+ an Always service session) if needed.
+    private func ensureMonitor(latitude: Double, longitude: Double, radius: Double) async -> CLMonitor {
+        if let existing = monitor { return existing }
+        if #available(iOS 18.0, *) {
+            // Background event delivery on iOS 18+ expects the app to
+            // hold a service session for Always access.
+            if sessionHolder == nil {
+                sessionHolder = CLServiceSession(authorization: .always)
+            }
+        }
+        let created = await CLMonitor(name)
+        monitor = created
+        let ids = await created.identifiers
+        if !ids.contains(conditionId) {
+            let condition = CLMonitor.CircularGeographicCondition(
+                center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                radius: radius)
+            await created.add(condition, identifier: conditionId)
+        }
+        return created
     }
 }
