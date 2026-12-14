@@ -631,9 +631,10 @@
       .auto-badge{ display:inline-block; font-size:9.5px; font-weight:900; border-radius:999px; padding:1px 7px;
         background:#f6e8ea; color:#5e1a28; vertical-align:1px; margin-left:5px; letter-spacing:.03em; }
       @media (prefers-color-scheme: dark){ .auto-badge{ background:#38121b; color:#cf8b98; } }
+      .sess-chip.sax{ background:#fbe0e4; color:#93303f; }
       .sess-chip.saa{ background:#f6e8ea; color:#5e1a28; }
       .sess-chip.sal{ background:#fdeed3; color:#8a5a00; }
-      @media (prefers-color-scheme: dark){ .sess-chip.saa{ background:#38121b; color:#cf8b98; } .sess-chip.sal{ background:#403311; color:#f2cd7e; } }
+      @media (prefers-color-scheme: dark){ .sess-chip.saa{ background:#38121b; color:#cf8b98; } .sess-chip.sal{ background:#403311; color:#f2cd7e; } .sess-chip.sax{ background:#402027; color:#f2a3ae; } }
       .geo-set-row{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px dashed var(--app-line); font-size:13.5px; }
       .geo-set-row:last-of-type{ border-bottom:0; }
       .geo-set-row .gs-name{ font-weight:700; }
@@ -7596,7 +7597,7 @@ window.__loadScriptOnce = function(src){
         }
         return false;
       }
-      var GEO_AUTO_LABEL = { a:"出席（四谷で自動）", l:"遅刻（四谷で自動）" };
+      var GEO_AUTO_LABEL = { a:"出席（四谷で自動）", l:"遅刻（四谷で自動）", x:"欠席（四谷で自動）" };
       function curIdxFor(c){
         /* Meeting モデル: 今週の最初の開催の連番（0始まり）を返す。計画項目の番号ではない */
         var slots = offeringSlots(c);
@@ -7899,6 +7900,9 @@ window.__loadScriptOnce = function(src){
         geoLastLat = pos.coords.latitude; geoLastLon = pos.coords.longitude; geoPermDenied = false;
         geoLastAccuracy = (typeof pos.coords.accuracy === "number") ? pos.coords.accuracy : null;
         geoFixFailed = false;
+        if (geoOnCampus){ if (!geoPresenceOn) geoPresenceSince = Date.now(); }
+        else geoPresenceSince = 0;
+        geoPresenceTs = Date.now(); geoPresenceOn = geoOnCampus;
         renderGeoChip();
         renderMapMe();
         maybeAutoRecordAttendance();
@@ -7912,20 +7916,294 @@ window.__loadScriptOnce = function(src){
         if (TODAY_IDX < 0) return;
         var pn = periodNow();
         if (pn === null) return;
+        var w = geoPeriodWindow(pn);
+        if (!w) return;
+        /* 判定基準はコマの開始時刻：開始時点でキャンパス内にいた
+           滞在だけが出席になる（開始後に着いた場合はここでは書かず、
+           保存プレゼンスの後追い判定に任せる）。 */
+        var since = geoPresenceSince || Date.now();
+        if (since <= w.start) geoJudgePeriodKind(pn, "a");
+      }
+      /* 1コマ分の自動記録判定（従来の maybeAutoRecordAttendance の本体）。
+         ガードは従来と完全同一：手動記録は上書きしない／本人が削除した
+         開催には書き戻さない／休講・オンデマンド・個別OFF・計画回数超過
+         は記録しない。欠席は絶対に自動記録しない（従来仕様）。 */
+      function geoJudgePeriod(pn){ return geoJudgePeriodKind(pn, "a"); }
+      function geoJudgePeriodKind(pn, kind){
+        if (!geoEnabled || TODAY_IDX < 0) return false;
         var c = courseAt(TODAY_IDX, pn);
-        if (!c || c.period === 7) return;
-        if (typeof isOnDemandRec === "function" && isOnDemandRec(c)) return; /* (bl) オンデマンド授業は位置情報で自動記録しない */
-        if (geoPerCourse[c.code] === false) return;
+        if (!c || c.period === 7) return false;
+        if (typeof isOnDemandRec === "function" && isOnDemandRec(c)) return false; /* (bl) オンデマンド授業は位置情報で自動記録しない */
+        if (geoPerCourse[c.code] === false) return false;
         var ch = effChange(c.code, todayStr());
-        if (ch && ch.type === "cancel") return;
+        if (ch && ch.type === "cancel") return false;
         var idx = meetingIdxToday(c, pn);
-        if (idx < 0) return;
-        if (planConf(c) === "rule" && idx >= meetingsTotal(c)) return; /* 計画回数を超える開催には書かない */
-        if (attDel[meetingId(c, idx)]) return; /* 本人が削除した開催には自動で書き戻さない */
-        if (sessState[c.code] && sessState[c.code][idx]) return;      /* 本人記録は上書きしない */
-        if (autoRecordFor(c.code, idx)) return;
-        geoAutos.push({ code: c.code, sessIdx: idx, kind: "a", why: "geo", ts: Date.now() });
+        if (idx < 0) return false;
+        if (planConf(c) === "rule" && idx >= meetingsTotal(c)) return false; /* 計画回数を超える開催には書かない */
+        if (attDel[meetingId(c, idx)]) return false; /* 本人が削除した開催には自動で書き戻さない */
+        if (sessState[c.code] && sessState[c.code][idx]) return false;      /* 本人記録は上書きしない */
+        if (autoRecordFor(c.code, idx)) return false;
+        geoAutos.push({ code: c.code, sessIdx: idx, kind: kind, why: "geo", ts: Date.now() });
         __save();
+        return true;
+      }
+      /* ---------- round 53/55: 保存済みプレゼンスによる再判定 ----------
+         従来は「測位が届いた瞬間」にしか判定せず、入場が授業開始より
+         前だと空振りし、アプリを閉じている間の再判定も無かった。
+         ネイティブ側が入場・測位・退場を端末内に保存する（CampusFence
+         getStoredPresence）ので、起動時・復帰時・プル完了時にそれを
+         読み直し、滞在区間（入場→退場）から該当コマを後追いで判定
+         する。保存レコードが正であり、イベント通知はヒントにすぎない。
+         処理したレコードは ackPresence で消す（未処理分は消えない
+         ので、途中で落ちても失われない）。
+         判定の条件は下の geoJudgeStartTimes（開始時刻での在否、
+         出席も欠席も自動記録）。退場レコードが無い区間の終端は
+         「最後にキャンパス内と実測できた時刻＋60分」までとし、
+         それ以上は推測で延ばさない（退場を取りこぼした場合の
+         上限）。座標は判定にだけ使い、保存・送信しない。 */
+      var geoPresenceTs = 0;   /* 最後にキャンパス内と実測できた時刻 */
+      var geoPresenceOn = false;
+      var geoPresenceSince = 0; /* 現在の滞在の開始時刻（連続したキャンパス内の最初の実測） */
+      var GEO_PRESENCE_LEAD_MS = 60 * 60 * 1000;
+      function geoPeriodWindow(pn){
+        var p = null;
+        for (var i = 0; i < PERIODS.length; i++) if (PERIODS[i].n === pn) p = PERIODS[i];
+        if (!p) return null;
+        var d = new Date();
+        return {
+          start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, p.sm).getTime(),
+          end: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, p.em).getTime()
+        };
+      }
+      /* 滞在区間 iv = {start, lastInside, end}。end が実退場の時刻。
+         end が無い区間の有効終端は lastInside + 60分（かつ現在時刻
+         以下）。区間とコマが重なれば出席の証拠になる。 */
+      function geoStayOverlapsPeriod(iv, pn){
+        var w = geoPeriodWindow(pn);
+        if (!w) return false;
+        var endEff = (iv.end != null) ? iv.end : Math.min(Date.now(), iv.lastInside + GEO_PRESENCE_LEAD_MS);
+        return iv.start < w.end && endEff > w.start;
+      }
+      /* ---------- round 55 最終仕様：開始時刻での在否判定 ----------
+         判定基準は各コマの開始時刻 T。その時点でキャンパス内に
+         いれば出席、いなければ欠席（どちらも自動記録する）。
+         - 出席：滞在区間が T を含む（開始前に着いて T まで滞在、
+           または T 時点で滞在中）。
+         - 欠席：T を含む滞在が無く、かつ T 以前のプレゼンス証拠が
+           今日分として存在し、許可が「常に許可」でフェンスが
+           有効な場合だけ（データが無い／信頼できない場合は書か
+           ない）。開始後・終了前の入場（遅刻入場）も、既存の遅刻
+           ルールが無いため欠席として記録する。
+         - 本人記録・削除済み・休講・オンデマンド・個別OFF・計画
+           回数のガードは geoJudgePeriodKind 側で従来どおり。 */
+      function geoAbsentTrustOK(){
+        return nativeFenceAuth === "always";
+      }
+      function geoJudgeStartTimes(intervals, evidenceTimes){
+        if (!geoEnabled || TODAY_IDX < 0) return;
+        var now = Date.now();
+        var ev = evidenceTimes || [];
+        PERIODS.forEach(function(p){
+          var w = geoPeriodWindow(p.n);
+          if (!w) return;
+          var T = w.start, E = w.end;
+          if (T > now) return; /* 未来のコマはまだ判定しない */
+          var c = courseAt(TODAY_IDX, p.n);
+          if (!c || c.period === 7) return;
+          var covered = false, lateEntry = false;
+          (intervals || []).forEach(function(iv){
+            var endEff = (iv.end != null) ? iv.end : Math.min(now, iv.lastInside + GEO_PRESENCE_LEAD_MS);
+            if (iv.start <= T && endEff >= T) covered = true;
+            if (iv.start > T && iv.start <= E) lateEntry = true;
+          });
+          if (covered){ geoJudgePeriodKind(p.n, "a"); return; }
+          if (!geoAbsentTrustOK()) return;
+          var evidenceBeforeT = ev.some(function(t){ return t <= T; });
+          if (!evidenceBeforeT && !lateEntry) return; /* T についてデータが無い */
+          geoJudgePeriodKind(p.n, "x");
+        });
+      }
+      var presenceDrainBusy = false;
+      var presenceDrainRetries = 0;
+      var presenceLateRetries = 0;
+      function processStoredPresence(){
+        if (!geoEnabled || presenceDrainBusy) return;
+        var plugin = campusFencePlugin();
+        if (!plugin || typeof plugin.getStoredPresence !== "function") return;
+        /* suspect (4): 起動直後は配置レコード／カタログの復元が済んで
+           いないことがあり、その状態で判定すると空振りした上に ack で
+           レコードを失う。科目が読めるまで ack せず少し待って再試行。 */
+        if ((!COURSES || !COURSES.length) && presenceDrainRetries < 5){
+          presenceDrainRetries++;
+          setTimeout(processStoredPresence, 4000);
+          return;
+        }
+        presenceDrainBusy = true;
+        try {
+          plugin.getStoredPresence().then(function(res){
+            presenceDrainBusy = false;
+            var entries = (res && res.entries) || [];
+            if (!entries.length){
+              /* round 54 (b): 登録時 requestState の測位は起動直後の回収
+                 より後に保存されうる。空振りでも数回だけ間を置いて
+                 再回収し、この起動のうちに後追い判定まで進める。 */
+              if (presenceLateRetries < 3){
+                presenceLateRetries++;
+                setTimeout(processStoredPresence, presenceLateRetries === 1 ? 6000 : 10000);
+              }
+              return;
+            }
+            presenceLateRetries = 0;
+            var maxId = 0;
+            var intervals = [];
+            var evidenceTimes = [];
+            var curStay = null;
+            var sorted = entries.slice().sort(function(a, b){
+              return ((a && a.time) || 0) - ((b && b.time) || 0);
+            });
+            sorted.forEach(function(rec){
+              if (rec && typeof rec.id === "number" && rec.id > maxId) maxId = rec.id;
+              if (!rec) return;
+              var ts = (typeof rec.time === "number") ? rec.time : 0;
+              if (!ts) return;
+              if (new Date(ts).toDateString() === new Date().toDateString()) evidenceTimes.push(ts);
+              if (rec.kind === "exit"){
+                if (curStay){ curStay.end = ts; intervals.push(curStay); curStay = null; }
+                return;
+              }
+              if (rec.kind === "entry"){
+                if (!curStay) curStay = { start: ts, lastInside: ts, end: null };
+                return;
+              }
+              /* kind === "fix"（座標つき）だけが内外の実測証拠になる */
+              if (typeof rec.latitude !== "number" || typeof rec.longitude !== "number") return;
+              if (typeof rec.accuracy === "number" && rec.accuracy > 250) return; /* 粗い測位は出席判定に使わない（従来どおり） */
+              var on = geoOnCampusAt(rec.latitude, rec.longitude);
+              if (ts >= geoPresenceTs){
+                if (on){ if (!geoPresenceOn) geoPresenceSince = ts; }
+                else geoPresenceSince = 0;
+                geoPresenceTs = ts; geoPresenceOn = on;
+                geoLastLat = rec.latitude; geoLastLon = rec.longitude;
+                geoLastAccuracy = (typeof rec.accuracy === "number") ? rec.accuracy : null;
+                geoKnown = true; geoOnCampus = on; geoLastCheck = ts; geoPermDenied = false;
+              }
+              if (on){
+                if (curStay) curStay.lastInside = ts;
+                else curStay = { start: ts, lastInside: ts, end: null };
+              } else if (curStay){
+                curStay.end = ts; intervals.push(curStay); curStay = null;
+              }
+            });
+            if (curStay) intervals.push(curStay);
+            var finishDrain = function(){
+              geoJudgeStartTimes(intervals, evidenceTimes);
+              if (maxId > 0 && typeof plugin.ackPresence === "function"){
+                try { var ap = plugin.ackPresence({ upToId: maxId }); if (ap && typeof ap.catch === "function") ap.catch(function(){}); } catch (e) {}
+              }
+              renderGeoChip(); renderMapMe();
+            };
+            /* suspect (4) の本体：計画回数ガード（planConf=rule）は
+               科目の plan（rich 由来）が読めていないと meetingsTotal=0 で
+               全コマを弾いてしまう。判定前に、対象コマの科目だけ
+               __ensureDetail で詳細（plan）を読み込んでから判定・ack
+               する。読み込みが終わるまで ack しないので、途中で落ちても
+               レコードは残る。 */
+            var codes = {};
+            if (TODAY_IDX >= 0){
+              PERIODS.forEach(function(p){
+                var w = geoPeriodWindow(p.n);
+                if (!w || w.start > Date.now()) return;
+                var c = courseAt(TODAY_IDX, p.n);
+                if (c) codes[c.code] = 1;
+              });
+            }
+            var codeList = Object.keys(codes);
+            if (!codeList.length || typeof __ensureDetail !== "function"){ finishDrain(); return; }
+            var pending = codeList.length, finished = false;
+            var doneOne = function(){
+              if (finished) return;
+              if (--pending <= 0){ finished = true; finishDrain(); }
+            };
+            codeList.forEach(function(code){
+              try { __ensureDetail(code, doneOne); } catch (e) { doneOne(); }
+            });
+            setTimeout(function(){ if (!finished){ finished = true; finishDrain(); } }, 15000);
+          }, function(){ presenceDrainBusy = false; });
+        } catch (e) { presenceDrainBusy = false; }
+      }
+      /* round 55: CLMonitor（iOS 17+）の保存レコードとの照合。
+         アプリが終了している間に起きたキャンパス入場は、ネイティブ側が
+         イベントとして保持している。最後のイベントが「入場」で時刻が
+         今日なら、その時刻にキャンパス内にいたことの証拠として通常の
+         後追い判定（geoJudgePresenceAt）にかける。照合済みの入場時刻は
+         アカウント別に端末へ記録し、同じ入場で二重に判定しない。
+         プラグインが無い／未対応の OS では何もしない。 */
+      var clmonReconcileDone = false;
+      function reconcileMonitorState(){
+        if (clmonReconcileDone || !geoEnabled) return;
+        var plugin = campusFencePlugin();
+        if (!plugin || typeof plugin.getMonitorState !== "function") return;
+        clmonReconcileDone = true;
+        try {
+          plugin.getMonitorState().then(function(res){
+            var ts = (typeof res.time === "number") ? res.time : 0;
+            if (!ts) return;
+            if (new Date(ts).toDateString() !== new Date().toDateString()) return;
+            if (res.state !== "satisfied" && res.state !== "unsatisfied") return;
+            var isEntry = res.state === "satisfied";
+            var key = "mikata-clmon-reconciled-v1::" + (window.__fsUid || "guest");
+            var seen = 0;
+            try { seen = parseInt(localStorage.getItem(key) || "0", 10) || 0; } catch (e) {}
+            if (isEntry && ts <= seen) return;
+            var finishReconcile = function(){
+              if (isEntry){
+                try { localStorage.setItem(key, String(ts)); } catch (e) {}
+                geoJudgeStartTimes([{ start: ts, lastInside: ts, end: null }], [ts]);
+              } else {
+                /* 退場イベントだけがある：開始時刻より前の退場は
+                   「その時刻には外に出ていた」証拠として欠席判定に
+                   使う（信頼条件は geoJudgeStartTimes 側）。 */
+                geoJudgeStartTimes([], [ts]);
+              }
+              /* 現在のプレゼンス状態も最新化しておく（保存プレゼンス回収） */
+              processStoredPresence();
+            };
+            /* 保存プレゼンス回収と同じ理由で、対象コマの科目の詳細
+               （計画回数ガード用）を読み込んでから判定する。読み込みが
+               終わるまで照合済みにしないので、途中で落ちても次回起動で
+               再照合できる。 */
+            var codes = {};
+            if (TODAY_IDX >= 0){
+              PERIODS.forEach(function(p){
+                var w = geoPeriodWindow(p.n);
+                if (!w || w.start > Date.now()) return;
+                var c = courseAt(TODAY_IDX, p.n);
+                if (c) codes[c.code] = 1;
+              });
+            }
+            var codeList = Object.keys(codes);
+            if (!codeList.length || typeof __ensureDetail !== "function"){ finishReconcile(); return; }
+            var pending = codeList.length, finished = false;
+            var doneOne = function(){
+              if (finished) return;
+              if (--pending <= 0){ finished = true; finishReconcile(); }
+            };
+            codeList.forEach(function(code){
+              try { __ensureDetail(code, doneOne); } catch (e) { doneOne(); }
+            });
+            setTimeout(function(){ if (!finished){ finished = true; finishReconcile(); } }, 15000);
+          }, function(){});
+        } catch (e) {}
+      }
+
+      /* 時限開始の再判定（フォアグラウンド中の補助）：直近のプレゼンス
+         が今日のものでキャンパス内なら、そのプレゼンス時刻がカバーする
+         コマを再判定する。保存レコード経由の後追い判定が本命で、これは
+         開いている間に時限が始まったケースを拾うためのもの。 */
+      function geoPeriodStartTick(){
+        if (!geoEnabled || !geoPresenceOn || !geoPresenceTs) return;
+        var since = geoPresenceSince || geoPresenceTs;
+        geoJudgeStartTimes([{ start: since, lastInside: geoPresenceTs, end: null }], [since]);
       }
       function geoRecheck(){
         if (!geoEnabled) return;
@@ -8088,7 +8366,15 @@ window.__loadScriptOnce = function(src){
         if (!plugin) return;
         if (!geoEnabled) return;
         attachFenceListener(plugin);
-        if (nativeFenceStarted || nativeGeoStarting) return;
+        if (nativeFenceStarted || nativeGeoStarting){
+          /* suspect (2): WebView 再利用で fenceStart が早期 return すると
+             復帰時の回収が走らない。登録済みでも保存プレゼンスの回収と
+             （古ければ）ワンショット再要求は毎回行う。 */
+          processStoredPresence();
+          reconcileMonitorState();
+          if (nativeCurrentFixNeeded()) requestNativeCurrentFix(false);
+          return;
+        }
         nativeGeoStarting = true;
         try {
           plugin.registerFences({ regions: CAMPUS_FENCES }).then(function(res){
@@ -8097,7 +8383,17 @@ window.__loadScriptOnce = function(src){
             if (res && typeof res.status === "string"){ nativeFenceAuth = res.status; renderGeoSettings(); }
             /* 登録の非同期の間に設定が OFF にされたら、すぐ解除する */
             if (!geoEnabled) nativeGeoStop();
-            else drainPendingFenceFixes(plugin);
+            else {
+              drainPendingFenceFixes(plugin);
+              /* round 54: 登録時 requestState（キャンパス内にいれば入場
+                 扱い）で作られた保存プレゼンスは、起動時の回収より後に
+                 保存されうる。登録完了直後と少し遅れてもう一度回収し、
+                 強制終了などで入場イベントが届かなかった場合でも、この
+                 起動のうちに判定まで進める。 */
+              processStoredPresence();
+              reconcileMonitorState();
+              setTimeout(processStoredPresence, 6000);
+            }
           }, function(){
             nativeGeoStarting = false;
           });
@@ -9966,7 +10262,7 @@ function __splitGrading(rows){
             var sv = sessState[code][mi] || "";
             var auto = (!sv && geoEnabled && geoPerCourse[code] !== false) ? autoRecordFor(code, mi) : null;
             if (auto){
-              return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は四谷キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'<span class="auto-badge">四谷で自動</span></span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":"al")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
+              return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は四谷キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'<span class="auto-badge">四谷で自動</span></span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":auto.kind==="l"?"al":"ax")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
             }
             return extra.concat(['<li class="sess'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回の出欠を記録（タップで 出席→遅刻→欠席→休講→未記録）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip '+(sv?("s"+sv):"")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+(sv?SESS_LABEL[sv]:"未記録")+'</span></li>']);
           }).reduce(function(a,b){ return a.concat(b); }, []).join("");
@@ -17674,6 +17970,16 @@ function __splitGrading(rows){
       }
       document.addEventListener("click", function(ev){
         if (ev.target && ev.target.id === "dash-detail-btn"){ dashDetailOpen = !dashDetailOpen; renderDash(); }
+        var du = ev.target && ev.target.closest ? ev.target.closest("[data-dashuser]") : null;
+        if (du){
+          var uid = du.getAttribute("data-dashuser");
+          var su = (dashState.stats && dashState.stats.users) || [];
+          var found = null;
+          for (var i = 0; i < su.length; i++) if (su[i].uid === uid) found = su[i];
+          if (uid && typeof admuOpenUser === "function") admuOpenUser(uid, found || undefined);
+        }
+        var dp = ev.target && ev.target.closest ? ev.target.closest("[data-dashperiod]") : null;
+        if (dp){ dashPeriod = dp.getAttribute("data-dashperiod") || "week"; renderDash(); }
       });
       function renderDash(){
         var body = document.getElementById("admd-body");
@@ -17709,8 +18015,8 @@ function __splitGrading(rows){
         var newest = users.slice().sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); }).slice(0, 10);
         h += '<div><div class="adm-sec-t">新しいユーザー</div><div class="adm-list">' + (newest.length ? newest.map(function(u){
           var name = u.displayName || (u.username ? "@" + u.username : "（名前未設定）");
-          return '<div class="adm-row"><span class="adm-t">' + esc(name) + adminBadgeHtml(u) + '</span>' +
-            '<span class="adm-m">' + (u.username ? "@" + esc(u.username) + " ・ " : "") + admFmtDate(u.createdAt) + 'に登録</span></div>';
+          return '<button type="button" class="adm-hit" data-dashuser="' + esc(u.uid || "") + '"><span class="adm-hit-main"><span class="adm-t">' + esc(name) + adminBadgeHtml(u) + '</span>' +
+            '<span class="adm-m">' + (u.username ? "@" + esc(u.username) + " ・ " : "") + admFmtDate(u.createdAt) + 'に登録</span></span><span class="set-chev">›</span></button>';
         }).join("") : '<p class="adm-note">ユーザーがいません。</p>') + '</div></div>';
         body.innerHTML = h;
       }
@@ -17718,35 +18024,57 @@ function __splitGrading(rows){
          学年は登録時学年（gradeAtSignup）を優先し、無い場合は現在の学年。
          アクティブは users/{uid}/activity の日付一覧（s.activity）から
          週単位で判定する。activity が null のときは未取得として注記する。 */
+      var dashPeriod = "week"; /* 計測セクションの集計期間: week | month | all（開いた直後は今週） */
       function dashMeasureHTML(s, users){
         function wStart(ts){ var d = new Date(ts); d.setHours(0, 0, 0, 0); var dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return d.getTime(); }
         function gradeOf(u){ return (u.gradeAtSignup >= 1 && u.gradeAtSignup <= 4) ? u.gradeAtSignup : ((u.grade >= 1 && u.grade <= 4) ? u.grade : 0); }
         function gLab(g){ return g === 0 ? "未設定" : g + "年"; }
         var now = Date.now();
         var thisW = wStart(now), lastW = thisW - 7 * 86400000;
-        var h = '<div><div class="adm-sec-t">計測（学年別コホート）</div>';
+        /* 期間切替：今週／今月／全期間。集計行（新規登録・口コミ投稿・
+           アクティブ）は選択期間で再計算する。前期間との比較は
+           今週→先週、今月→先月、全期間→比較なし。 */
+        var pFrom, pTo = now + 86400000, pPrevFrom = null, pPrevTo = null, pLab, pPrevLab;
+        if (dashPeriod === "month"){
+          var dm = new Date(); dm.setHours(0, 0, 0, 0); dm.setDate(1); pFrom = dm.getTime();
+          var pm = new Date(dm.getFullYear(), dm.getMonth() - 1, 1); pPrevFrom = pm.getTime(); pPrevTo = pFrom;
+          pLab = "今月"; pPrevLab = "先月";
+        } else if (dashPeriod === "all"){
+          pFrom = 0; pLab = "全期間"; pPrevLab = "";
+        } else {
+          pFrom = thisW; pPrevFrom = lastW; pPrevTo = thisW;
+          pLab = "今週"; pPrevLab = "先週";
+        }
+        function inP(ts){ return ts >= pFrom && ts < pTo; }
+        function inPrev(ts){ return pPrevFrom !== null && ts >= pPrevFrom && ts < pPrevTo; }
+        function cmpText(n){ return pPrevFrom !== null ? "（" + pPrevLab + " " + n + "）" : ""; }
+        var h = '<div><div class="adm-sec-t">計測（学年別コホート）</div>' +
+          '<div class="adm-acts" style="margin-bottom:6px">' +
+          [["week", "今週"], ["month", "今月"], ["all", "全期間"]].map(function(x){
+            return '<button type="button" class="adm-btn" data-dashperiod="' + x[0] + '"' + (dashPeriod === x[0] ? ' style="background:var(--claret);color:#fff;border-color:var(--claret)"' : "") + '>' + x[1] + '</button>';
+          }).join("") + '</div>';
         var g1 = users.filter(function(u){ return gradeOf(u) === 1; });
-        var g1New = g1.filter(function(u){ return (u.createdAt || 0) >= thisW; }).length;
+        var g1New = g1.filter(function(u){ return u.createdAt && inP(u.createdAt); }).length;
         var g1Done = g1.filter(function(u){ return u.ttDone; }).length;
-        h += '<div class="admd-line"><span>新入生（1年）</span><b>登録 ' + g1.length + "人 ／ 今週 +" + g1New + "人 ／ 時間割完了 " + g1Done + "人</b></div>";
+        h += '<div class="admd-line"><span>新入生（1年）</span><b>登録 ' + g1.length + "人 ／ " + pLab + " +" + g1New + "人 ／ 時間割完了 " + g1Done + "人</b></div>";
         var newByG = { "1": 0, "2": 0, "3": 0, "4": 0, "0": 0 }, lastNewByG = { "1": 0, "2": 0, "3": 0, "4": 0, "0": 0 };
         users.forEach(function(u){
           if (!u.createdAt) return;
           var g = String(gradeOf(u));
-          if (u.createdAt >= thisW) newByG[g]++;
-          else if (u.createdAt >= lastW) lastNewByG[g]++;
+          if (inP(u.createdAt)) newByG[g]++;
+          else if (inPrev(u.createdAt)) lastNewByG[g]++;
         });
         h += ["1", "2", "3", "4", "0"].map(function(g){
-          return '<div class="admd-line"><span>今週の新規登録（' + gLab(Number(g)) + '）</span><b>' + newByG[g] + "人（先週 " + lastNewByG[g] + "人）</b></div>";
+          return '<div class="admd-line"><span>' + pLab + 'の新規登録（' + gLab(Number(g)) + '）</span><b>' + newByG[g] + "人" + cmpText(lastNewByG[g] + "人") + "</b></div>";
         }).join("");
         var doneAll = users.filter(function(u){ return u.ttDone; }).length;
         h += '<div class="admd-line"><span>時間割の完了（全体）</span><b>' + doneAll + " / " + users.length + "人（" + (users.length ? Math.round(doneAll / users.length * 100) : 0) + "%）</b></div>";
         if (Array.isArray(s.reviewList)){
-          var rw = s.reviewList.filter(function(r){ return r.ts >= thisW; });
+          var rw = s.reviewList.filter(function(r){ return inP(r.ts); });
           var posters = {};
           rw.forEach(function(r){ if (r.uid) posters[r.uid] = 1; });
-          var rl = s.reviewList.filter(function(r){ return r.ts >= lastW && r.ts < thisW; });
-          h += '<div class="admd-line"><span>今週の口コミ投稿</span><b>' + rw.length + "件 ／ 投稿者 " + Object.keys(posters).length + "人（先週 " + rl.length + "件）</b></div>";
+          var rl = s.reviewList.filter(function(r){ return inPrev(r.ts); });
+          h += '<div class="admd-line"><span>' + pLab + 'の口コミ投稿</span><b>' + rw.length + "件 ／ 投稿者 " + Object.keys(posters).length + "人" + cmpText(rl.length + "件") + "</b></div>";
         }
         var act = s.activity;
         var activeIn = function(u, w0){
@@ -17759,17 +18087,29 @@ function __splitGrading(rows){
           }
           return false;
         };
+        var activeInP = function(u){ return activeInRangeP(u, inP); };
+        var activeInPrev = function(u){ return pPrevFrom !== null && activeInRangeP(u, inPrev); };
+        function activeInRangeP(u, test){
+          var days = (act && act[u.uid]) || [];
+          for (var i = 0; i < days.length; i++){
+            var p = String(days[i]).split("-");
+            if (p.length !== 3) continue;
+            var t = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
+            if (test(t)) return true;
+          }
+          return false;
+        }
         if (!act){
           h += '<p class="adm-note">アクティブ（日次）の集計はまだ表示できません。計測の記録は開始済みです。表示には Firestore ルールで管理者が activity を読めることが必要です。</p>';
         } else {
           var actByG = { "1": 0, "2": 0, "3": 0, "4": 0, "0": 0 }, actLastByG = { "1": 0, "2": 0, "3": 0, "4": 0, "0": 0 };
           users.forEach(function(u){
             var g = String(gradeOf(u));
-            if (activeIn(u, thisW)) actByG[g]++;
-            if (activeIn(u, lastW)) actLastByG[g]++;
+            if (activeInP(u)) actByG[g]++;
+            if (activeInPrev(u)) actLastByG[g]++;
           });
           h += ["1", "2", "3", "4", "0"].map(function(g){
-            return '<div class="admd-line"><span>今週のアクティブ（' + gLab(Number(g)) + '）</span><b>' + actByG[g] + "人（先週 " + actLastByG[g] + "人）</b></div>";
+            return '<div class="admd-line"><span>' + pLab + 'のアクティブ（' + gLab(Number(g)) + '）</span><b>' + actByG[g] + "人" + cmpText(actLastByG[g] + "人") + "</b></div>";
           }).join("");
           [1, 2, 4].forEach(function(n){
             var den = 0, num = 0;
@@ -19163,6 +19503,10 @@ function __splitGrading(rows){
           try { if (typeof window.__ttSnapLift === "function") window.__ttSnapLift(); } catch (e) {}
           __persistRestore();
           __fsRerender();
+          /* suspect (3): プルで geoEnabled が復元されてもネイティブ側へ
+             伝わらないとフェンスが張られない。取り込み直後に同期し、
+             保存プレゼンスの後追い判定もここで走らせる。 */
+          try { nativeGeoSync(); processStoredPresence(); } catch (e) {}
           return true;
         } catch (e) { return false; }
       };
@@ -19240,11 +19584,14 @@ function __splitGrading(rows){
       renderGeoChip(); renderGeoSettings();
       geoBootCheck();
       nativeGeoSync();
+      processStoredPresence();
+      setInterval(geoPeriodStartTick, 60 * 1000);
       syncTaskNotifs(); /* ネイティブ：復元された課題のリマインドを予約し直す（許可済みのときだけ） */
       setInterval(webNotifTick, 30000); /* Web：開いている間のリマインド通知チェック */
       setTimeout(webNotifTick, 5000);
       setInterval(geoRecheck, 5 * 60 * 1000);
       document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible") geoRecheck(); });
+      document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible" && geoEnabled) fenceStart(); });
       requestAnimationFrame(layoutTabPill);
       window.addEventListener("resize", layoutTabPill);
       window.addEventListener("load", layoutTabPill);
