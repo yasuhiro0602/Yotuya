@@ -1,5 +1,24 @@
 rules_version = '2';
 
+// v11（2026-12-14・round58）：v9 へ2つ追加し、stats を明記する。
+//   (a) users/{userId}/activity/{dayId} の match を新設する。これまで
+//       activity への match が無く、日次アクティブ記録（2026-12-05 追加）
+//       の書き込みも、管理ダッシュボード「利用状況」の読み取りも、
+//       catch-all で全て拒否されていた（DAU/WAU/MAU が 0 のままだった
+//       原因）。本人は自分の記録を読み書きでき、管理者は読み取り
+//       （get/list）のみ可。round58 からは同じドキュメントに使用時間
+//       （sec：その日に前面で使った合計秒数）も記録する。
+//   (b) stats/summary・stats/counters の match を明記する（ポータル用
+//       集計。2026-12-07 にコンソールで公開された内容と同一で、今回の
+//       再公開で消えないように repo にも書き残す）。summary は集計値
+//       だけ（個人情報なし）なので読み取りは全員可、書き込みは管理者
+//       のみ。counters は初回起動の台数カウント（installs の加算）
+//       だけを誰でも可にし、それ以外は不可。
+//   v9 の内容（private の管理者 get＝共有オフの時間割を運営が確認する
+//   仕様を含む）はそのまま維持。このファイル1回の公開で、共有オフの
+//   管理者確認と利用状況・使用時間の集計の両方が有効になる。
+//   オーナーの作業：このルールをコンソールで公開するだけ。
+//
 // v9（2026-12-03・第53弾）：v8 へ2つだけ追加。
 //   (a) users/{userId}/private/{docId} の「取得（get）」を管理者にも許可
 //       する（管理画面のユーザー検索で、共有オフのユーザーの時間割を、
@@ -67,11 +86,14 @@ service cloud.firestore {
         || (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['badge']));
 
-      // 友だちリスト：原則は本人のみ読み書き可。
-      // 例外：ドキュメントIDが「自分自身のuid」の場合に限り、相手のリストへの
-      // 作成・削除を許可する（承認時の相互追加／解除時の相互削除のため）。
+      // 友だちリスト：読み取りはログイン済みユーザ全員に許可（「友達かも」の
+      // 友だちの友だち集計に必要。v10で変更、康裕の指示 2026-12-07）。
+      // 書き込みは原則本人のみ。例外：ドキュメントIDが「自分自身のuid」の
+      // 場合に限り、相手のリストへの作成・削除を許可する（承認時の相互追加／
+      // 解除時の相互削除のため）。
       match /friends/{friendId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == userId;
         allow create, delete: if request.auth != null && request.auth.uid == friendId;
       }
 
@@ -100,6 +122,16 @@ service cloud.firestore {
       match /private/{docId} {
         allow get: if (request.auth != null && request.auth.uid == userId) || isAdmin();
         allow list, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // 日次アクティブ・使用時間の記録（v11・round58 で追加）：
+      // users/{uid}/activity/{YYYY-MM-DD} に、その日の記録（ts）と
+      // 前面で使った合計秒数（sec）を本人が1日1ドキュメントで記録する。
+      // 読み取りは本人と管理者（管理ダッシュボード「利用状況」の集計用）。
+      // 書き込みは本人のみ（管理者でも他人の記録は書けない）。
+      match /activity/{dayId} {
+        allow read: if (request.auth != null && request.auth.uid == userId) || isAdmin();
+        allow write: if request.auth != null && request.auth.uid == userId;
       }
     }
 
@@ -158,6 +190,21 @@ service cloud.firestore {
       allow update: if isAdmin();
       allow delete: if isAdmin()
         || (request.auth != null && resource.data.uid == request.auth.uid);
+    }
+
+    // 大学横断ポータル用集計（v11 で明記。2026-12-07 コンソール公開分と同一）：
+    // summary は集計値だけ（個人情報なし）を置くため読み取りは全員可、
+    // 書き込みは管理者のみ。counters は初回起動の台数カウント
+    // （installs の加算のみの作成・更新）を誰でも可とし、それ以外の
+    // 変更・削除は不可。読み取りは管理者のみ。
+    match /stats/summary {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /stats/counters {
+      allow read: if isAdmin();
+      allow create, update: if request.resource.data.keys().hasOnly(['installs']);
+      allow delete: if false;
     }
 
     // それ以外は全部拒否
