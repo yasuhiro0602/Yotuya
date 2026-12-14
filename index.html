@@ -8023,8 +8023,35 @@ window.__loadScriptOnce = function(src){
       var presenceDrainBusy = false;
       var presenceDrainRetries = 0;
       var presenceLateRetries = 0;
+      /* ---------- round 58 クラッシュ監査：バックグラウンド起動時の遅延 ----------
+         フェンス／SLC で終了状態から再起動された場合、WebView は
+         hidden（背面）のまま起動する。その状態で保存プレゼンス回収＋
+         __ensureDetail（科目詳細の読み込み）＋CLMonitor 照合まで走ら
+         せると、OS のバックグラウンド実行時間の予算を超えて
+         watchdog に落とされることがある（「再起動時にたまに落ちる」
+         の正体候補）。記録自体はネイティブ側に保存済みで、回収を
+         遅らせても失われない（ack は判定後だけ）。そこで hidden の
+         間は回収・照合を遅延し、前面に出た時点で実行する（既存の
+         visibilitychange → fenceStart 経路でも同じ回収が走る）。 */
+      var geoDrainDeferred = false;
+      function geoDrainHidden(){
+        return typeof document !== "undefined" && document.visibilityState === "hidden";
+      }
+      function deferGeoDrainUntilVisible(){
+        if (geoDrainDeferred) return;
+        geoDrainDeferred = true;
+        var h = function(){
+          if (document.visibilityState !== "visible") return;
+          document.removeEventListener("visibilitychange", h);
+          geoDrainDeferred = false;
+          processStoredPresence();
+          reconcileMonitorState();
+        };
+        document.addEventListener("visibilitychange", h);
+      }
       function processStoredPresence(){
         if (!geoEnabled || presenceDrainBusy) return;
+        if (geoDrainHidden()){ deferGeoDrainUntilVisible(); return; }
         var plugin = campusFencePlugin();
         if (!plugin || typeof plugin.getStoredPresence !== "function") return;
         /* suspect (4): 起動直後は配置レコード／カタログの復元が済んで
@@ -8138,11 +8165,16 @@ window.__loadScriptOnce = function(src){
       var clmonReconcileDone = false;
       function reconcileMonitorState(){
         if (clmonReconcileDone || !geoEnabled) return;
+        /* round 58: バックグラウンド起動中は照合も遅延する（理由は
+           deferGeoDrainUntilVisible のコメント参照）。照合済みフラグは
+           立てないので、前面に出た時に正しく再実行される。 */
+        if (geoDrainHidden()){ deferGeoDrainUntilVisible(); return; }
         var plugin = campusFencePlugin();
         if (!plugin || typeof plugin.getMonitorState !== "function") return;
         clmonReconcileDone = true;
         try {
           plugin.getMonitorState().then(function(res){
+            if (!res) return;
             var ts = (typeof res.time === "number") ? res.time : 0;
             if (!ts) return;
             if (new Date(ts).toDateString() !== new Date().toDateString()) return;
@@ -18030,7 +18062,7 @@ function __splitGrading(rows){
           var su = (dashState.stats && dashState.stats.users) || [];
           var found = null;
           for (var i = 0; i < su.length; i++) if (su[i].uid === uid) found = su[i];
-          if (uid && typeof admuOpenUser === "function") admuOpenUser(uid, found || undefined);
+          if (uid && typeof admuOpenUser === "function"){ admuOpenUser(uid, found || undefined); if (typeof admuShow === "function"){ try { admuShow(); } catch (e) {} } }
         }
         var dp = ev.target && ev.target.closest ? ev.target.closest("[data-dashperiod]") : null;
         if (dp){ dashPeriod = dp.getAttribute("data-dashperiod") || "week"; renderDash(); }
