@@ -1,5 +1,18 @@
 rules_version = '2';
 
+// v12（2026-12-16）：ポータル集計（stats/summary）をサーバー側
+// （Cloud Functions）に移行したことに伴う1点変更。
+//   stats/summary へのクライアント書き込みを全面拒否する。これまでは
+//   管理者クライアントが setDoc（全文置換）で書いていたが、iOS
+//   バンドル内の旧 Web が usersList を含まない旧形式で上書きし、
+//   ダッシュボードのユーザー一覧が消える事故があった。移行後は
+//   Functions（Admin SDK はルールを介さない）だけが書く。読み取りは
+//   従来どおり全員可。旧 Web の書き込みは permission-denied で無音
+//   失敗するだけで、アプリ本体の動作には影響しない。
+//   counters（installs の加算）は従来どおり変更なし。
+//   オーナーの作業：Functions のデプロイとあわせて、このルールを
+//   コンソールで公開するだけ。
+//
 // v11（2026-12-14・round58）：v9 へ2つ追加し、stats を明記する。
 //   (a) users/{userId}/activity/{dayId} の match を新設する。これまで
 //       activity への match が無く、日次アクティブ記録（2026-12-05 追加）
@@ -193,13 +206,15 @@ service cloud.firestore {
     }
 
     // 大学横断ポータル用集計（v11 で明記。2026-12-07 コンソール公開分と同一）：
-    // summary は集計値だけ（個人情報なし）を置くため読み取りは全員可、
-    // 書き込みは管理者のみ。counters は初回起動の台数カウント
-    // （installs の加算のみの作成・更新）を誰でも可とし、それ以外の
-    // 変更・削除は不可。読み取りは管理者のみ。
+    // summary は集計値だけ（個人情報なし）を置くため読み取りは全員可。
+    // v12（2026-12-16）：書き込みはクライアント全面拒否に変更した。
+    // 集計は Cloud Functions が Admin SDK で維持する（ルール対象外）。
+    // counters は初回起動の台数カウント（installs の加算のみの作成・
+    // 更新）を誰でも可とし、それ以外の変更・削除は不可。読み取りは
+    // 管理者のみ（従来どおり）。
     match /stats/summary {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if false;
     }
     match /stats/counters {
       allow read: if isAdmin();

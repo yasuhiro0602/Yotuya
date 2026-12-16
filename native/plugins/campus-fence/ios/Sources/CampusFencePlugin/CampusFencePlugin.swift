@@ -437,7 +437,10 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         return UserDefaults.standard.array(forKey: defaultsPresenceKey) as? [PluginCallResultData] ?? []
     }
 
-    /// Appends one presence record and trims the ring to the last 20.
+    /// Appends one presence record and trims the ring to the last 200.
+    /// (Round 61: raised from 20 — on busy days the 20-record ring
+    /// evicted entry evidence before the start-time judgement could use
+    /// it, and JS now retains records for a 14-day retroactive window.)
     /// Called on every fence entry (kind "entry", no coordinates yet)
     /// and again when the resulting one-shot fix lands (kind "fix").
     private func persistPresence(regionId: String, kind: String, location: CLLocation?) {
@@ -457,7 +460,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         }
         var all = storedPresence()
         all.append(record)
-        if all.count > 20 { all.removeFirst(all.count - 20) }
+        if all.count > 200 { all.removeFirst(all.count - 200) }
         UserDefaults.standard.set(all, forKey: defaultsPresenceKey)
     }
 
@@ -475,7 +478,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         ]
         var all = storedPresence()
         all.append(record)
-        if all.count > 20 { all.removeFirst(all.count - 20) }
+        if all.count > 200 { all.removeFirst(all.count - 200) }
         UserDefaults.standard.set(all, forKey: defaultsPresenceKey)
     }
 
