@@ -7930,12 +7930,22 @@ window.__loadScriptOnce = function(src){
         if (!geoEnabled || TODAY_IDX < 0) return false;
         var c = courseAt(TODAY_IDX, pn);
         if (!c || c.period === 7) return false;
-        if (typeof isOnDemandRec === "function" && isOnDemandRec(c)) return false; /* (bl) オンデマンド授業は位置情報で自動記録しない */
-        if (geoPerCourse[c.code] === false) return false;
-        var ch = effChange(c.code, todayStr());
-        if (ch && ch.type === "cancel") return false;
         var idx = meetingIdxToday(c, pn);
         if (idx < 0) return false;
+        return geoJudgeRecord(c, todayStr(), idx, kind);
+      }
+      /* round 61: 任意の日付の開催1件に対する記録本体。ガードは従来の
+         geoJudgePeriodKind と完全同一（手動記録は上書きしない／本人が
+         削除した開催には書き戻さない／休講・オンデマンド・個別OFF・
+         計画回数超過は記録しない）。ds は対象日の YYYY-MM-DD、idx は
+         meetingIdxForDate の結果。過去日の遡及判定からも使う。 */
+      function geoJudgeRecord(c, ds, idx, kind){
+        if (!geoEnabled) return false;
+        if (!c || c.period === 7) return false;
+        if (typeof isOnDemandRec === "function" && isOnDemandRec(c)) return false; /* (bl) オンデマンド授業は位置情報で自動記録しない */
+        if (geoPerCourse[c.code] === false) return false;
+        var ch = effChange(c.code, ds);
+        if (ch && ch.type === "cancel") return false;
         if (planConf(c) === "rule" && idx >= meetingsTotal(c)) return false; /* 計画回数を超える開催には書かない */
         if (attDel[meetingId(c, idx)]) return false; /* 本人が削除した開催には自動で書き戻さない */
         if (sessState[c.code] && sessState[c.code][idx]) return false;      /* 本人記録は上書きしない */
@@ -7953,6 +7963,10 @@ window.__loadScriptOnce = function(src){
          する。保存レコードが正であり、イベント通知はヒントにすぎない。
          処理したレコードは ackPresence で消す（未処理分は消えない
          ので、途中で落ちても失われない）。
+         round 61: 判定対象を今日だけでなく過去14日分に広げ、ack は
+         「その日の開催をすべて判定済み」と言える古いレコードだけに
+         制限した（従来は回収のたびに全レコードを ack していたため、
+         その日の後続時限や過去日の判定に必要な証拠まで消えていた）。
          判定の条件は下の geoJudgeStartTimes（開始時刻での在否、
          出席も欠席も自動記録）。退場レコードが無い区間の終端は
          「最後にキャンパス内と実測できた時刻＋60分」までとし、
@@ -7963,10 +7977,13 @@ window.__loadScriptOnce = function(src){
       var geoPresenceSince = 0; /* 現在の滞在の開始時刻（連続したキャンパス内の最初の実測） */
       var GEO_PRESENCE_LEAD_MS = 60 * 60 * 1000;
       function geoPeriodWindow(pn){
+        return geoPeriodWindowOn(new Date(), pn);
+      }
+      /* round 61: 任意の日付 d における時限 pn の開始・終了時刻。 */
+      function geoPeriodWindowOn(d, pn){
         var p = null;
         for (var i = 0; i < PERIODS.length; i++) if (PERIODS[i].n === pn) p = PERIODS[i];
         if (!p) return null;
-        var d = new Date();
         return {
           start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, p.sm).getTime(),
           end: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, p.em).getTime()
@@ -7997,15 +8014,29 @@ window.__loadScriptOnce = function(src){
         return nativeFenceAuth === "always";
       }
       function geoJudgeStartTimes(intervals, evidenceTimes){
-        if (!geoEnabled || TODAY_IDX < 0) return;
+        if (TODAY_IDX < 0) return;
+        geoJudgeStartTimesForDate(todayStr(), intervals, evidenceTimes);
+      }
+      /* round 61: 遡及判定の対象期間（日数）。この期間内の未判定の開催は
+         起動時・復帰時の回収でまとめて判定する。 */
+      var GEO_LOOKBACK_DAYS = 14;
+      /* 指定した日付 ds（YYYY-MM-DD）の全時限を開始時刻基準で判定する。
+         intervals / evidenceTimes は「その日」のものだけを渡すこと
+         （欠席の証拠はその日の分だけを使う。他の日の証拠で欠席を
+         書くことは絶対にしない）。判定基準・ガードは従来と同一。 */
+      function geoJudgeStartTimesForDate(ds, intervals, evidenceTimes){
+        if (!geoEnabled) return;
+        var d = parseDateStr(ds);
+        if (!d) return;
+        var dow = (d.getDay() + 6) % 7; /* 月=0 … 日=6（日曜は授業なし） */
         var now = Date.now();
         var ev = evidenceTimes || [];
         PERIODS.forEach(function(p){
-          var w = geoPeriodWindow(p.n);
+          var w = geoPeriodWindowOn(d, p.n);
           if (!w) return;
           var T = w.start, E = w.end;
           if (T > now) return; /* 未来のコマはまだ判定しない */
-          var c = courseAt(TODAY_IDX, p.n);
+          var c = courseAt(dow, p.n);
           if (!c || c.period === 7) return;
           var covered = false, lateEntry = false;
           (intervals || []).forEach(function(iv){
@@ -8013,11 +8044,13 @@ window.__loadScriptOnce = function(src){
             if (iv.start <= T && endEff >= T) covered = true;
             if (iv.start > T && iv.start <= E) lateEntry = true;
           });
-          if (covered){ geoJudgePeriodKind(p.n, "a"); return; }
+          var idx = meetingIdxForDate(c, ds);
+          if (idx < 0) return;
+          if (covered){ geoJudgeRecord(c, ds, idx, "a"); return; }
           if (!geoAbsentTrustOK()) return;
           var evidenceBeforeT = ev.some(function(t){ return t <= T; });
-          if (!evidenceBeforeT && !lateEntry) return; /* T についてデータが無い */
-          geoJudgePeriodKind(p.n, "x");
+          if (!evidenceBeforeT && !lateEntry) return; /* T についてその日のデータが無い */
+          geoJudgeRecord(c, ds, idx, "x");
         });
       }
       var presenceDrainBusy = false;
@@ -8090,7 +8123,7 @@ window.__loadScriptOnce = function(src){
               if (!rec) return;
               var ts = (typeof rec.time === "number") ? rec.time : 0;
               if (!ts) return;
-              if (new Date(ts).toDateString() === new Date().toDateString()) evidenceTimes.push(ts);
+              evidenceTimes.push(ts); /* round 61: 全日分を集め、finishDrain で日ごとに仕分ける（従来は今日分だけだった） */
               if (rec.kind === "exit"){
                 if (curStay){ curStay.end = ts; intervals.push(curStay); curStay = null; }
                 return;
@@ -8120,9 +8153,53 @@ window.__loadScriptOnce = function(src){
             });
             if (curStay) intervals.push(curStay);
             var finishDrain = function(){
-              geoJudgeStartTimes(intervals, evidenceTimes);
-              if (maxId > 0 && typeof plugin.ackPresence === "function"){
-                try { var ap = plugin.ackPresence({ upToId: maxId }); if (ap && typeof ap.catch === "function") ap.catch(function(){}); } catch (e) {}
+              /* round 61: 証拠を日ごとに仕分けし、今日だけでなく遡及
+                 期間（14日）内の未判定の開催をすべて判定する。区間は
+                 開始日のバケツに入れ、日付をまたぐ区間は翌日のバケツ
+                 にも入れる。欠席の証拠は必ずその日の分だけを使う。 */
+              var nowMs = Date.now();
+              var lbDay = new Date(); lbDay.setHours(0, 0, 0, 0); lbDay.setDate(lbDay.getDate() - GEO_LOOKBACK_DAYS);
+              var lbStartMs = lbDay.getTime();
+              var dayIv = {}, dayEv = {};
+              intervals.forEach(function(iv){
+                var endEff = (iv.end != null) ? iv.end : Math.min(nowMs, iv.lastInside + GEO_PRESENCE_LEAD_MS);
+                var d0 = new Date(iv.start); d0.setHours(0, 0, 0, 0);
+                var d1 = new Date(endEff); d1.setHours(0, 0, 0, 0);
+                for (var t = d0.getTime(); t <= d1.getTime(); t += 86400000){
+                  if (t < lbStartMs) continue;
+                  var dsk = classDateStr(new Date(t));
+                  (dayIv[dsk] = dayIv[dsk] || []).push(iv);
+                }
+              });
+              evidenceTimes.forEach(function(ts){
+                if (ts < lbStartMs) return;
+                var dsk = classDateStr(new Date(ts));
+                (dayEv[dsk] = dayEv[dsk] || []).push(ts);
+              });
+              var dayKeys = {};
+              Object.keys(dayIv).forEach(function(k){ dayKeys[k] = 1; });
+              Object.keys(dayEv).forEach(function(k){ dayKeys[k] = 1; });
+              Object.keys(dayKeys).sort().forEach(function(ds){
+                geoJudgeStartTimesForDate(ds, dayIv[ds] || [], dayEv[ds] || []);
+              });
+              /* round 61: ack は「その日の開催をすべて判定済み」と言える
+                 レコードだけに限る。3日以上前の日（上の判定パスを通過
+                 済みで、遅れて届く CLMonitor イベントへの猶予も過ぎ
+                 た）のレコードだけを、挿入順の連続範囲で ack する。
+                 未判定の証拠・その日の後続時限に必要な証拠は消さない。 */
+              var ackDay = new Date(); ackDay.setHours(0, 0, 0, 0); ackDay.setDate(ackDay.getDate() - 3);
+              var ackCutoffMs = ackDay.getTime();
+              var ackUpTo = 0;
+              for (var ai = 0; ai < entries.length; ai++){
+                var recA = entries[ai];
+                if (!recA || typeof recA.id !== "number") continue;
+                var tsA = (typeof recA.time === "number") ? recA.time : 0;
+                if (!tsA) continue;
+                if (tsA < ackCutoffMs) ackUpTo = recA.id;
+                else break;
+              }
+              if (ackUpTo > 0 && typeof plugin.ackPresence === "function"){
+                try { var ap = plugin.ackPresence({ upToId: ackUpTo }); if (ap && typeof ap.catch === "function") ap.catch(function(){}); } catch (e) {}
               }
               renderGeoChip(); renderMapMe();
             };
@@ -8133,14 +8210,21 @@ window.__loadScriptOnce = function(src){
                する。読み込みが終わるまで ack しないので、途中で落ちても
                レコードは残る。 */
             var codes = {};
-            if (TODAY_IDX >= 0){
-              PERIODS.forEach(function(p){
-                var w = geoPeriodWindow(p.n);
-                if (!w || w.start > Date.now()) return;
-                var c = courseAt(TODAY_IDX, p.n);
-                if (c) codes[c.code] = 1;
-              });
-            }
+            (function(){
+              /* round 61: 遡及期間内の全日分について、判定対象になり
+                 うる科目の詳細を先読みする（従来は今日分だけ）。 */
+              var nowMs2 = Date.now();
+              for (var back = 0; back <= GEO_LOOKBACK_DAYS; back++){
+                var dd = new Date(); dd.setHours(0, 0, 0, 0); dd.setDate(dd.getDate() - back);
+                var dow2 = (dd.getDay() + 6) % 7;
+                PERIODS.forEach(function(p){
+                  var w = geoPeriodWindowOn(dd, p.n);
+                  if (!w || w.start > nowMs2) return;
+                  var c = courseAt(dow2, p.n);
+                  if (c) codes[c.code] = 1;
+                });
+              }
+            })();
             var codeList = Object.keys(codes);
             if (!codeList.length || typeof __ensureDetail !== "function"){ finishDrain(); return; }
             var pending = codeList.length, finished = false;
@@ -8177,7 +8261,13 @@ window.__loadScriptOnce = function(src){
             if (!res) return;
             var ts = (typeof res.time === "number") ? res.time : 0;
             if (!ts) return;
-            if (new Date(ts).toDateString() !== new Date().toDateString()) return;
+            /* round 61: 今日のイベントだけでなく、遡及期間（14日）内の
+               イベントをその日の判定に使う（従来は今日以外を捨てて
+               いたため、過去日の入場が証拠にならなかった）。 */
+            var evDay = new Date(ts); evDay.setHours(0, 0, 0, 0);
+            var lbDay2 = new Date(); lbDay2.setHours(0, 0, 0, 0); lbDay2.setDate(lbDay2.getDate() - GEO_LOOKBACK_DAYS);
+            if (evDay.getTime() < lbDay2.getTime() || ts > Date.now()) return;
+            var evDs = classDateStr(new Date(ts));
             if (res.state !== "satisfied" && res.state !== "unsatisfied") return;
             var isEntry = res.state === "satisfied";
             var key = "mikata-clmon-reconciled-v1::" + (window.__fsUid || "guest");
@@ -8187,12 +8277,12 @@ window.__loadScriptOnce = function(src){
             var finishReconcile = function(){
               if (isEntry){
                 try { localStorage.setItem(key, String(ts)); } catch (e) {}
-                geoJudgeStartTimes([{ start: ts, lastInside: ts, end: null }], [ts]);
+                geoJudgeStartTimesForDate(evDs, [{ start: ts, lastInside: ts, end: null }], [ts]);
               } else {
                 /* 退場イベントだけがある：開始時刻より前の退場は
                    「その時刻には外に出ていた」証拠として欠席判定に
-                   使う（信頼条件は geoJudgeStartTimes 側）。 */
-                geoJudgeStartTimes([], [ts]);
+                   使う（信頼条件は geoJudgeStartTimesForDate 側）。 */
+                geoJudgeStartTimesForDate(evDs, [], [ts]);
               }
               /* 現在のプレゼンス状態も最新化しておく（保存プレゼンス回収） */
               processStoredPresence();
@@ -8202,14 +8292,17 @@ window.__loadScriptOnce = function(src){
                終わるまで照合済みにしないので、途中で落ちても次回起動で
                再照合できる。 */
             var codes = {};
-            if (TODAY_IDX >= 0){
+            (function(){
+              /* round 61: イベント日の科目の詳細を先読みする。 */
+              var dE = new Date(ts);
+              var dowE = (dE.getDay() + 6) % 7;
               PERIODS.forEach(function(p){
-                var w = geoPeriodWindow(p.n);
+                var w = geoPeriodWindowOn(dE, p.n);
                 if (!w || w.start > Date.now()) return;
-                var c = courseAt(TODAY_IDX, p.n);
+                var c = courseAt(dowE, p.n);
                 if (c) codes[c.code] = 1;
               });
-            }
+            })();
             var codeList = Object.keys(codes);
             if (!codeList.length || typeof __ensureDetail !== "function"){ finishReconcile(); return; }
             var pending = codeList.length, finished = false;
@@ -8230,7 +8323,13 @@ window.__loadScriptOnce = function(src){
          コマを再判定する。保存レコード経由の後追い判定が本命で、これは
          開いている間に時限が始まったケースを拾うためのもの。 */
       function geoPeriodStartTick(){
-        if (!geoEnabled || !geoPresenceOn || !geoPresenceTs) return;
+        if (!geoEnabled) return;
+        /* round 61: 主経路は保存プレゼンスの回収（端末に保存された
+           入場・退場・測位の区間から判定する）。プロセス内メモリの
+           geoPresenceSince は起動のたびにリセットされるため、それに
+           依存した判定だけでは開始時刻を跨いだ再起動で空振りした。 */
+        processStoredPresence();
+        if (!geoPresenceOn || !geoPresenceTs) return;
         var since = geoPresenceSince || geoPresenceTs;
         geoJudgeStartTimes([{ start: since, lastInside: geoPresenceTs, end: null }], [since]);
       }
@@ -21644,86 +21743,12 @@ html, body{ overflow-x:hidden !important; }
             done(null);
           }
         };
-        /* ---------- ポータル集計の書き出し（PORTAL-SUMMARY-WRITE） ----------
-           大学横断ポータル（MIKATA Portal）用に、集計値だけを stats/summary へ
-           書き出す。個人情報は含めない。管理者（role: "admin"）がログイン中の
-           ときだけ、10分に1回まで。失敗しても本体の動作は止めない。 */
-        window.__fbWritePortalSummary = async () => {
-          try {
-            const acc = window.__fbAccount;
-            if (!acc || acc.role !== "admin") return false;
-            const TK = "mikata-portal-summary-v1";
-            let last = 0;
-            try { last = Number(localStorage.getItem(TK) || 0); } catch (e) { /* 控えが読めなくても続ける */ }
-            if (Date.now() - last < 10 * 60 * 1000) return false;
-            const toMs = (v) => { if (!v) return 0; if (typeof v.toMillis === "function") return v.toMillis(); if (typeof v.seconds === "number") return v.seconds * 1000; if (typeof v === "number") return v; return 0; };
-            const now = new Date();
-            const dayStartMs = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-            const todayMs = dayStartMs(now);
-            const daysArr = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-            const monthStartMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-            let users = 0, monthNew = 0, dau = 0, wau = 0, mau = 0;
-            const usnap = await getDocs(query(collection(db, "users"), limit(1000)));
-            const uids = [];
-            const annViewsBy = {}, annClicksBy = {};
-            usnap.forEach((d) => {
-              users++; uids.push(d.id);
-              const v = d.data() || {};
-              const ca = toMs(v.createdAt);
-              if (ca) {
-                const diff = Math.floor((todayMs - dayStartMs(new Date(ca))) / 86400000);
-                if (diff >= 0 && diff < 14) daysArr[13 - diff]++;
-                if (ca >= monthStartMs) monthNew++;
-              }
-              if (v.annViews) Object.keys(v.annViews).forEach((id) => { if (v.annViews[id]) annViewsBy[id] = (annViewsBy[id] || 0) + 1; });
-              if (v.annClicks) Object.keys(v.annClicks).forEach((id) => { if (v.annClicks[id]) annClicksBy[id] = (annClicksBy[id] || 0) + 1; });
-            });
-            for (const uid of uids) {
-              try {
-                const asnap = await getDocs(collection(db, "users", uid, "activity"));
-                let hD = false, hW = false, hM = false;
-                asnap.forEach((ad) => {
-                  const p = String(ad.id).split("-");
-                  if (p.length !== 3) return;
-                  const dd = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
-                  const diff = Math.floor((todayMs - dd) / 86400000);
-                  if (diff === 0) hD = true;
-                  if (diff >= 0 && diff < 7) hW = true;
-                  if (diff >= 0 && diff < 30) hM = true;
-                });
-                if (hD) dau++; if (hW) wau++; if (hM) mau++;
-              } catch (e) { /* 取れないユーザーは数えない */ }
-            }
-            let reviews = 0;
-            try { const cs = await getCountFromServer(collection(db, "reviews")); reviews = cs.data().count; }
-            catch (e) { try { const rs = await getDocs(query(collection(db, "reviews"), limit(2000))); reviews = rs.size; } catch (e2) { /* 取れなければ0 */ } }
-            let fbUnread = 0;
-            try { const fsnap = await getDocs(query(collection(db, "feedback"), limit(1000))); fsnap.forEach((d) => { const v = d.data() || {}; if (!v.done) fbUnread++; }); } catch (e) { /* 取れなければ0 */ }
-            let adTitle = "", adViews = 0, adClicks = 0;
-            try {
-              const ann = await getDoc(doc(db, "announce", "current"));
-              if (ann.exists()) {
-                const v = ann.data() || {};
-                if (v.title || v.body) {
-                  adTitle = v.title || "";
-                  const aid = v.id || String(v.ts || "");
-                  if (aid) { adViews = annViewsBy[aid] || 0; adClicks = annClicksBy[aid] || 0; }
-                }
-              }
-            } catch (e) { /* 広告が取れなければ空で出す */ }
-            let installs = null;
-            try { const csnap = await getDoc(doc(db, "stats", "counters")); if (csnap.exists()) { const cv = csnap.data() || {}; if (typeof cv.installs === "number") installs = cv.installs; } } catch (e) { /* カウンタ未開始なら null */ }
-            await setDoc(doc(db, "stats", "summary"), {
-              users: users, installs: installs, monthNew: monthNew,
-              dau: dau, wau: wau, mau: mau,
-              reviews: reviews, fbUnread: fbUnread,
-              adTitle: adTitle, adViews: adViews, adClicks: adClicks,
-              days: daysArr, updatedAt: serverTimestamp()
-            });
-            try { localStorage.setItem(TK, String(Date.now())); } catch (e) { /* 控えの保存失敗は無視 */ }
-            return true;
-          } catch (e) { return false; }
-        };
+        /* ---------- ポータル集計（PORTAL-SUMMARY-WRITE） ----------
+           2026-12-16：集計はサーバー側（Cloud Functions）へ移行した。
+           クライアントからの stats/summary 書き込みは廃止し、ルールでも
+           全面拒否する。互換のため関数名だけ残し、何もしない。 */
+        window.__fbWritePortalSummary = async () => { return false; };
+
         /* 初回アクセス端末の計測（PORTAL-INSTALL-COUNT）：この端末で初めて
            開いたときに stats/counters の installs を1増やす。localStorage の
            控えで端末ごとに1回だけ。ルール未対応の環境では失敗し、次回に再試行。 */
@@ -21737,7 +21762,7 @@ html, body{ overflow-x:hidden !important; }
             }).catch(() => { /* ルール未対応などでは次回に再試行 */ });
           } catch (e) { /* 計測の失敗で本体を止めない */ }
         })();
-        /* 管理者が開いている間、ポータル集計を定期的に書き出す */
+        /* 互換のための呼び出し（集計のサーバー移行により中身は無動作） */
         setTimeout(() => { try { window.__fbWritePortalSummary(); } catch (e) { /* 無音 */ } }, 9000);
         setInterval(() => { try { window.__fbWritePortalSummary(); } catch (e) { /* 無音 */ } }, 60000);
 
