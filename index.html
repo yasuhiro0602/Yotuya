@@ -7013,6 +7013,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
+            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #414-r74</div>
             
           </div>
 
@@ -9520,6 +9521,7 @@ window.__loadScriptOnce = function(src){
          正式名称でも表示名でもヒットさせる（renderSyl / renderAddList）。 */
       function dispTitle(c){ return (c && c.customTitle) ? c.customTitle : (c ? c.title : ""); }
       function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+      function escAttr(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
       /* ---------- timetable ---------- */
       /* 「みんなで報告」（受講者の報告集計で休講・教室変更を全員に表示する
@@ -17481,7 +17483,7 @@ function __splitGrading(rows){
               stars3 +
               (r.comment ? '<div class="txt">' + esc(r.comment) + '</div>' : '') +
               ((r.tags && r.tags.length) ? '<div class="tags">' + r.tags.map(function(t){ return '<span class="crv-ctag">' + esc(t) + '</span>'; }).join("") + '</div>' : '') +
-              '<div class="acts"><button type="button" class="crv-help' + (crevHelpOn(r) ? " on" : "") + '" data-crhelp="' + r.id + '">参考になった ' + help + '</button></div></div>';
+              '<div class="acts"><button type="button" class="crv-help' + (crevHelpOn(r) ? " on" : "") + '" data-crhelp="' + escAttr(r.id) + '">参考になった ' + help + '</button></div></div>';
           });
         }
         h += '</div>';
@@ -17516,7 +17518,10 @@ function __splitGrading(rows){
         });
         var wt = sec.querySelector(".crv-write-top");
         if (wt) wt.addEventListener("click", function(){
-          renderCreviewForm();
+          /* renderCreviewForm() を直接呼ぶと、crvForm が未設定の状態では
+             無言で return してタップが死ぬ。必ず openCreview 経由で開く
+             （crvForm をこの科目で作り直してからフォームを出す）。 */
+          openCreview(c, "form");
           var b2 = document.getElementById("creview-body");
           if (b2) b2.scrollTop = 0;
         });
@@ -19572,7 +19577,7 @@ function __splitGrading(rows){
           var c = (typeof byCode === "function") ? byCode(r.code) : null;
           var title = c ? dispTitle(c) : r.code;
           h += '<div class="crv-mine-row"><div class="grow"><div class="t">' + esc(title) + '</div><div class="m">' + r.year + '年 ' + esc(r.term || "") + ' ・ 楽単 ' + (r.rakutan || "－") + '／充実 ' + (r.juujitsu || "－") + (r.failRisk ? ' ・ 落単度 ' + r.failRisk : '') + (r.testDiff ? ' ・ テスト難易度 ' + r.testDiff : '') + (r.attendance ? ' ・ 出席 ' + esc(r.attendance) : '') + (r.grade && r.grade !== "言わない" ? ' ・ ' + esc(r.grade) + 'で取得' : '') + (crevPostedLabel(r) ? ' ・ ' + crevPostedLabel(r) : '') + '</div></div>' +
-            '<button type="button" class="crv-mine-btn" data-crvedit="' + r.id + '">編集</button><button type="button" class="crv-mine-btn del" data-crvdel="' + r.id + '">削除</button></div>';
+            '<button type="button" class="crv-mine-btn" data-crvedit="' + escAttr(r.id) + '">編集</button><button type="button" class="crv-mine-btn del" data-crvdel="' + escAttr(r.id) + '">削除</button></div>';
         });
         h += '</div>';
         body.innerHTML = h;
@@ -19598,7 +19603,13 @@ function __splitGrading(rows){
                時間割に入っていない科目は byCode が引けず、編集が無反応に
                なっていた。カタログを読み込んでから開き直す。 */
             if (typeof __ensureLight === "function" && !window.__lightMerged){
-              __ensureLight().then(open).catch(open);
+              /* カタログ読込が固まる（Promise が settle しない）と編集が
+                 永遠に開かず無反応になるため、読込を待つのは最大2.5秒まで。
+                 超えたらカタログなし（最小レコード）で必ず開く。 */
+              var opened74 = false;
+              var openOnce74 = function(){ if (opened74) return; opened74 = true; open(); };
+              __ensureLight().then(openOnce74).catch(openOnce74);
+              setTimeout(openOnce74, 2500);
             } else open();
           });
         });
@@ -19846,10 +19857,23 @@ function __splitGrading(rows){
              決める：土曜（day 5）／オンデマ（period 7）の配置済み科目があれば ON。
              土曜オンデマ（day 5・period 7）も土曜側の判定に含める（土曜列が
              隠れるとそのセルも見えなくなるため）。 */
-          if (typeof d.ttShowSat === "boolean") TT_SHOW_SAT = d.ttShowSat;
-          else TT_SHOW_SAT = COURSES.some(function(c){ return isPlaced(c) && c.day === 5; });
-          if (typeof d.ttShowOd === "boolean") TT_SHOW_OD = d.ttShowOd;
-          else TT_SHOW_OD = COURSES.some(function(c){ return isPlaced(c) && c.period === 7; });
+          /* 2026-12-21 round74 レスキュー：保存のたびに現在値が書き戻される
+             ため、「科目が無い時点で導出された OFF」が保存されると、その後
+             科目を置いても行・列が二度と出なくなる（ttMaxP の旧デフォルト6
+             と同じ固定化）。一度だけ保存値を採用せず配置から再導出して移行
+             フラグを立て、以後は保存値（＝トグルの明示操作）を尊重する。 */
+          var __ttDispMig = false;
+          try { __ttDispMig = !!localStorage.getItem("mikata-ttdisp-mig1"); } catch (e) {}
+          if (!__ttDispMig){
+            TT_SHOW_SAT = COURSES.some(function(c){ return isPlaced(c) && c.day === 5; });
+            TT_SHOW_OD = COURSES.some(function(c){ return isPlaced(c) && c.period === 7; });
+            try { localStorage.setItem("mikata-ttdisp-mig1", "1"); } catch (e) {}
+          } else {
+            if (typeof d.ttShowSat === "boolean") TT_SHOW_SAT = d.ttShowSat;
+            else TT_SHOW_SAT = COURSES.some(function(c){ return isPlaced(c) && c.day === 5; });
+            if (typeof d.ttShowOd === "boolean") TT_SHOW_OD = d.ttShowOd;
+            else TT_SHOW_OD = COURSES.some(function(c){ return isPlaced(c) && c.period === 7; });
+          }
         } catch (e) {}
         try { if (Array.isArray(d.tasks)) __repArr(tasks, d.tasks); } catch (e) {}
         try { if (Array.isArray(d.taskHistory)) __repArr(taskHistory, d.taskHistory); } catch (e) {}
