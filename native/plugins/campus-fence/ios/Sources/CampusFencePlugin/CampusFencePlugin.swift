@@ -16,13 +16,19 @@ import UIKit
 ///   side runs the exact same precise judgement (`geoOnCampusAt`) and
 ///   attendance gate as the foreground path, so the generous fence radius
 ///   never decides attendance by itself.
-/// - Round 53: presence records ARE persisted on-device (UserDefaults,
-///   last 20) so a fix taken while the JS side was not running is not
-///   lost. The record is the source of truth: `finishFix` persists
-///   FIRST, then notifies/delivers, and JS acknowledges processed
-///   records via `ackPresence`. Coordinates stay on this device only —
-///   they are never sent anywhere and are deleted once JS has judged
-///   them (or when fences are unregistered).
+/// - Round 53: presence records ARE persisted on-device (UserDefaults)
+///   so a fix taken while the JS side was not running is not lost. The
+///   record is the source of truth: `finishFix` persists FIRST, then
+///   notifies/delivers, and JS acknowledges processed records via
+///   `ackPresence`. Coordinates stay on this device only — they are
+///   never sent anywhere and are deleted once JS has judged them.
+/// - Round 63: `unregisterFences` must NOT delete the presence store,
+///   and stopping CLMonitor must NOT remove its condition. An OFF
+///   toggle (or an account whose saved state is OFF being restored)
+///   used to wipe every unjudged record plus the monitor's lastEvent,
+///   so a later re-enable could never judge those days. Records now
+///   survive unregistering; JS-side ack (judged-first) is the only
+///   deletion path, and the ring cap bounds what can linger.
 /// - Round 54: Significant Location Change (SLC) monitoring runs
 ///   ALONGSIDE the fences as a second wake-up source. SLC needs
 ///   authorizedAlways to relaunch a terminated app, so it is started
@@ -49,6 +55,13 @@ import UIKit
 ///   remain the mainstay; CLMonitor is never a replacement. Only the
 ///   campus-center condition is monitored (the resulting fix is judged
 ///   by the usual centre+buildings logic on the JS side).
+/// - Round 68: duplicate one-shot fixes for a single arrival are
+///   collapsed (see handleEntry). The several entry paths that fire
+///   on one wake no longer each take a background fix when a stored
+///   fix ≤120 s old already evidences the arrival — this lowers how
+///   often iOS shows its periodic background-location reminder. The
+///   reminder itself is an iOS system dialog and cannot be removed;
+///   SLC deliveries remain a separate, un-throttleable wake source.
 ///
 /// Terminated-app relaunch: region definitions + the enabled flag are kept
 /// in UserDefaults. On `load()` (which also runs when iOS relaunches the
@@ -193,7 +206,10 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             self.pendingFixes.removeAll()
             self.stopSLC()
             self.stopMonitor()
-            UserDefaults.standard.removeObject(forKey: self.defaultsPresenceKey)
+            // Round 63: the presence store is deliberately NOT cleared
+            // here. Unjudged records must survive an OFF period so a
+            // later re-enable can still judge their days (JS acks only
+            // records whose sessions have been judged).
             call.resolve(["status": Self.authString(self.manager.authorizationStatus)])
         }
     }
@@ -437,13 +453,28 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         return UserDefaults.standard.array(forKey: defaultsPresenceKey) as? [PluginCallResultData] ?? []
     }
 
-    /// Appends one presence record and trims the ring to the last 200.
+    /// Appends one presence record and trims the ring to the last 600.
     /// (Round 61: raised from 20 — on busy days the 20-record ring
     /// evicted entry evidence before the start-time judgement could use
-    /// it, and JS now retains records for a 14-day retroactive window.)
+    /// it, and JS now retains records for a 14-day retroactive window.
+    /// Round 63: raised again to 600 and bare "entry" records are
+    /// deduped — every launch used to persist up to 3 region entries
+    /// from requestState (plus 3 more from registerFences, plus one per
+    /// explicit fix request), so on a busy day the ring churned through
+    /// its whole capacity and could evict still-unjudged evidence. A
+    /// bare entry within 120 s of the newest entry/fix adds no
+    /// information — the stay is already open — so it is not stored.
+    /// An entry right after an "exit" is always stored.)
     /// Called on every fence entry (kind "entry", no coordinates yet)
     /// and again when the resulting one-shot fix lands (kind "fix").
     private func persistPresence(regionId: String, kind: String, location: CLLocation?) {
+        var all = storedPresence()
+        if kind == "entry", location == nil, let last = all.last,
+           let lastKind = last["kind"] as? String, lastKind == "entry" || lastKind == "fix",
+           let lastTs = Self.doubleValue(last["time"]),
+           Date().timeIntervalSince1970 * 1000 - lastTs < 120000 {
+            return
+        }
         let seq = UserDefaults.standard.integer(forKey: defaultsPresenceSeqKey) + 1
         UserDefaults.standard.set(seq, forKey: defaultsPresenceSeqKey)
         var record: PluginCallResultData = [
@@ -458,9 +489,8 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             record["accuracy"] = location.horizontalAccuracy
             record["time"] = NSNumber(value: Int(location.timestamp.timeIntervalSince1970 * 1000))
         }
-        var all = storedPresence()
         all.append(record)
-        if all.count > 200 { all.removeFirst(all.count - 200) }
+        if all.count > 600 { all.removeFirst(all.count - 600) }
         UserDefaults.standard.set(all, forKey: defaultsPresenceKey)
     }
 
@@ -478,7 +508,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         ]
         var all = storedPresence()
         all.append(record)
-        if all.count > 200 { all.removeFirst(all.count - 200) }
+        if all.count > 600 { all.removeFirst(all.count - 600) }
         UserDefaults.standard.set(all, forKey: defaultsPresenceKey)
     }
 
@@ -549,10 +579,14 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         monitorActive = false
         if #available(iOS 17.0, *) {
             if let helper = monitorHelperHolder as? CampusMonitorHelper {
-                Task { await helper.stop() }
+                // Round 63: detach only — stop() would REMOVE the
+                // condition, destroying the record (lastEvent) that the
+                // JS reconcile relies on for past-day recovery. The
+                // helper (and its monitor) is kept so a later start
+                // resumes the same monitor.
+                Task { await helper.detach() }
             }
         }
-        monitorHelperHolder = nil
     }
 
     /// CLMonitor record for the campus-center condition: the last
@@ -612,6 +646,30 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             fixRegionId = regionId
             return
         }
+        // Round 68 (background-use reduction): one arrival used to
+        // stack several one-shot fixes back to back — load()'s
+        // requestState, registerFences' requestState, the CLMonitor
+        // entry handler and the JS boot-time requestCurrentFix can all
+        // reach handleEntry within seconds of the same wake, and each
+        // took its own requestLocation() once the previous finished.
+        // iOS counts every background fix session toward the periodic
+        // "used your location in the background" reminder, so collapse
+        // them: when the newest stored fix is at most 120 s old (the
+        // same window handleSLCLocation already uses to dedupe an SLC
+        // delivery against a fence fix), that fix IS the position
+        // evidence for this arrival and no new fix is taken. A waiting
+        // requestCurrentFix call is resolved with the stored fix
+        // instead (the JS side itself treats a fix <4 min old as
+        // current). Entry/exit records are unaffected: the entry above
+        // was already persisted, and exits never take a fix.
+        if let fresh = freshStoredFix() {
+            if let call = currentFixCall {
+                currentFixCall = nil
+                call.resolve(fresh)
+            }
+            endBackgroundTask()
+            return
+        }
         fixInFlight = true
         fixRegionId = regionId
         manager.requestLocation()
@@ -634,6 +692,26 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
         }
         fixTimeoutWork = timeout
         DispatchQueue.main.asyncAfter(deadline: .now() + 12, execute: timeout)
+    }
+
+    /// The newest stored fix as a fenceEnter-shaped dictionary, when
+    /// it is at most 120 s old; nil otherwise. Stored "fix" records
+    /// carry latitude/longitude/accuracy/time (see persistPresence).
+    /// Used by handleEntry's round 68 duplicate-fix collapse.
+    private func freshStoredFix() -> PluginCallResultData? {
+        guard let lastFix = storedPresence().last(where: { ($0["kind"] as? String) == "fix" }),
+              let lat = Self.doubleValue(lastFix["latitude"]),
+              let lon = Self.doubleValue(lastFix["longitude"]),
+              let acc = Self.doubleValue(lastFix["accuracy"]),
+              let ts = Self.doubleValue(lastFix["time"]),
+              Date().timeIntervalSince1970 * 1000 - ts <= 120_000 else { return nil }
+        return [
+            "regionId": (lastFix["regionId"] as? String) ?? "campus",
+            "latitude": lat,
+            "longitude": lon,
+            "accuracy": acc,
+            "time": NSNumber(value: Int(ts))
+        ]
     }
 
     private func finishFix(_ location: CLLocation) {
@@ -713,7 +791,7 @@ public class CampusFencePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDe
             // actually open, so a plain off-campus launch is harmless.
             // Only persist when a stay might be open (the newest stored
             // record is not already an exit), so ordinary off-campus
-            // launches do not flood the 20-record ring with exits.
+            // launches do not flood the record ring with exits.
             if (storedPresence().last?["kind"] as? String) != "exit" {
                 persistPresenceAt(regionId: region.identifier, kind: "exit", timeMs: Int(Date().timeIntervalSince1970 * 1000))
             }
@@ -930,6 +1008,17 @@ actor CampusMonitorHelper {
         if eventsGeneration == generation {
             eventsTask = nil
         }
+    }
+
+    /// Stops consuming events but keeps the monitor, its condition and
+    /// the condition's record (lastEvent) intact, so a later start()
+    /// resumes exactly where this left off. Round 63: used when the
+    /// feature is toggled OFF — removing the condition (stop()) would
+    /// destroy past-day evidence the JS reconcile still needs.
+    func detach() {
+        eventsGeneration += 1
+        eventsTask?.cancel()
+        eventsTask = nil
     }
 
     /// Stops consuming events and removes the condition.

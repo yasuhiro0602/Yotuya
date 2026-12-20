@@ -628,9 +628,6 @@
       @keyframes geopulse{ 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
       @media (prefers-reduced-motion: reduce){ .geo-chip i{ animation:none; } }
       @media (prefers-color-scheme: dark){ .geo-chip{ background:#38121b; color:#cf8b98; } }
-      .auto-badge{ display:inline-block; font-size:9.5px; font-weight:900; border-radius:999px; padding:1px 7px;
-        background:#f6e8ea; color:#5e1a28; vertical-align:1px; margin-left:5px; letter-spacing:.03em; }
-      @media (prefers-color-scheme: dark){ .auto-badge{ background:#38121b; color:#cf8b98; } }
       .sess-chip.sax{ background:#fbe0e4; color:#93303f; }
       .sess-chip.saa{ background:#f6e8ea; color:#5e1a28; }
       .sess-chip.sal{ background:#fdeed3; color:#8a5a00; }
@@ -2889,7 +2886,7 @@
       .scan-status{ text-align:center; font-size:13.5px; font-weight:800; line-height:1.6; margin:0 0 4px; }
       .scan-status span{ display:block; font-size:11.5px; font-weight:600; color:var(--app-sub); }
     </style>
-  <style id="roompill-fix">.cell.course{padding-bottom:22px !important;}.cell.course .cn{overflow:hidden;}.cell.course .room{position:absolute; left:5px; bottom:5px; flex:none;}</style>
+  <style id="roompill-fix">.cell.course{padding-bottom:22px !important;}.cell.course .cn{overflow:hidden;}.cell.course .room{position:absolute; left:5px; bottom:5px; flex:none; max-width:calc(100% - 10px); box-sizing:border-box; text-overflow:ellipsis;}.cell.course .room.room-none{left:50%; transform:translateX(-50%);}</style>
 <style id="semsheet-fix">.sem-sheet{background:rgba(24,18,16,.30) !important; justify-content:flex-end;font-family:-apple-system, "SF Pro Text", "Hiragino Sans", sans-serif;}.sem-sheet .sheet-head{background:rgba(252,250,247,.68); backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6); border-radius:28px 28px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.45);position:relative; padding-top:17px; display:flex; align-items:center;}.sem-sheet .screen{background:rgba(252,250,247,.68); backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6); flex:0 1 auto !important; padding-bottom:20px;}@media (prefers-color-scheme: dark){.sem-sheet .sheet-head,.sem-sheet .screen{background:rgba(34,31,30,.62);}.sem-sheet .sheet-head{box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}.sem-sheet .sem-band{background:rgba(255,255,255,.10);}}.sem-sheet .sheet-head::before{content:""; position:absolute; top:7px; left:50%;transform:translateX(-50%); width:38px; height:5px; border-radius:99px; background:var(--app-line);}.sem-sheet .sheet-head .ttl{flex:1; text-align:center; font-weight:600 !important; letter-spacing:.04em;}.sem-sheet .sheet-head>span{display:none;}.sem-sheet .xbtn{position:static !important; width:auto !important; height:auto !important;border-radius:999px !important; background:rgba(130,120,114,.14) !important; color:var(--app-ink) !important;font-size:14.5px !important; font-weight:600; padding:9px 16px !important; border:0; font-family:inherit;}.sem-sheet .sem-done{background:var(--claret); color:#fff; border:0; border-radius:999px;font-size:14.5px; font-weight:700; padding:9px 18px; font-family:inherit; cursor:pointer; flex:0 0 auto;}.sem-sheet .sem-opts-hidden{display:none !important;}.sem-wheels{position:relative; display:flex; gap:6px; padding:8px 30px 4px;}.sem-band{position:absolute; left:18px; right:18px; top:100px; height:46px; border-radius:12px;background:rgba(120,113,108,.15); pointer-events:none;}.sem-wheel{flex:1; height:230px; overflow-y:auto; scroll-snap-type:y mandatory;scrollbar-width:none; -webkit-mask-image:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);}.sem-wheel::-webkit-scrollbar{display:none;}.sem-wheel .wp{height:92px; scroll-snap-align:none;}.sem-wi{height:46px; display:flex; align-items:center; justify-content:center;scroll-snap-align:center; font-size:21px; font-weight:500; letter-spacing:.02em;color:var(--app-sub); cursor:pointer; white-space:nowrap;}.sem-wi.sel{color:var(--app-ink); font-weight:600;}.sem-sheet .src-note{letter-spacing:.02em;}</style>
 <style id="theme-v3">/* theme v3 (approved 2026-11-22): light values in :root, dark values under prefers-color-scheme: dark */
 :root{ --page-bg:#F7F5F2 !important; --page-ink:#1E1915 !important; --page-sub:#766960 !important; --card:#FFFFFF !important; --card-line:#DDD9D4 !important; --app-bg:#F7F5F2 !important; --app-ink:#1E1915 !important; --app-sub:#766960 !important; --app-card:#FFFFFF !important; --app-line:#DDD9D4 !important;     --g-ground:#F7F5F2 !important; --g-surface:#FFFFFF !important; --g-track:#DDD9D4 !important; --d-surface:#FFFFFF !important; --d-track:#DDD9D4 !important; --d-divider:rgba(36,20,20,.12) !important; --seg-a:#782030 !important; --seg-b:#FF9F0A !important; --seg-c:#30D158 !important; --seg-d:#0A84FF !important; --seg-e:#BF5AF2 !important; }
@@ -2958,7 +2955,6 @@ html[data-appearance="dark"] .sess-chip.sx{background:#402027;color:#f2a3ae}
 html[data-appearance="dark"] .batch-row .st{background:#38121b;color:#cf8b98}
 html[data-appearance="dark"] .batch-row .st.ex{background:#402027;color:#f2a3ae}
 html[data-appearance="dark"] .geo-chip{background:#38121b;color:#cf8b98}
-html[data-appearance="dark"] .auto-badge{background:#38121b;color:#cf8b98}
 html[data-appearance="dark"] .sess-chip.saa{background:#38121b;color:#cf8b98}
 html[data-appearance="dark"] .sess-chip.sal{background:#403311;color:#f2cd7e}
 html[data-appearance="dark"] .startup-status b{color:#e3b7be}
@@ -3088,7 +3084,6 @@ html[data-appearance="light"] .sess-chip.sx{background:#fbe0e4;color:#93303f}
 html[data-appearance="light"] .batch-row .st{background:#f6e8ea;color:#5e1a28}
 html[data-appearance="light"] .batch-row .st.ex{background:#fbe0e4;color:#93303f}
 html[data-appearance="light"] .geo-chip{background:#DDF2E4 !important;color:#14532D !important}
-html[data-appearance="light"] .auto-badge{background:#f6e8ea;color:#5e1a28}
 html[data-appearance="light"] .sess-chip.saa{background:#f6e8ea;color:#5e1a28}
 html[data-appearance="light"] .sess-chip.sal{background:#fdeed3;color:#8a5a00}
 html[data-appearance="light"] .startup-status b{color:var(--claret)}
@@ -3619,6 +3614,20 @@ html[data-appearance="light"] .task-remain.soon{ color:#C22F47; }
 #tt-grid .cell.course{ justify-content:center; }
 #tt-grid .cell.course .chg-badge.cb-cancel{ width:17px; height:17px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; }
 </style>
+<style id="friend-grid-fix">
+/* 友達の時間割（#sheet-friend）も自分の時間割と同じセルサイズ・同じフォントに
+   そろえる。従来は .tt の既定行高 var(--ch)=72px（短い画面で62px）しかなく、
+   自分のグリッド（1fr 行で約100px）よりセルが低く、長い科目名がチップの
+   位置まで流れ込んで教室チップと重なっていた。--ch を自分の1限あたりの
+   高さに合わせ、.cn のフォントも #tt-grid と同じ値にする。 */
+#sheet-friend .tt{ --ch:calc(14.881vh - 25.4px); }
+#friend-sheet-body{ padding-left:5px; padding-right:5px; }
+#friend-sheet-body .panel:first-child{ padding-left:0; padding-right:0; }
+#friend-sheet-body .panel:first-child .ph{ padding-left:16px; padding-right:16px; }
+#sheet-friend .cell.course .cn{ font-size:11px !important; font-weight:800; line-height:1.22; display:block !important; -webkit-line-clamp:unset !important; -webkit-box-orient:unset !important; overflow:visible !important; }
+#sheet-friend .cell.course .cn.f-m{ font-size:10.6px !important; }
+#sheet-friend .cell.course .cn.f-s{ font-size:9.6px !important; line-height:1.26 !important; letter-spacing:-.02em; }
+</style>
 <style id="flat-top">
 #view-tt .appbar .abar-btn, #view-tt .appbar .sem-pill{ background:transparent !important; border-color:transparent !important; box-shadow:none !important; }
 </style>
@@ -4045,7 +4054,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <button class="abar-btn" id="btn-ttset" aria-label="時間割の設定を開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
             </div>
             <div id="announce-banner" hidden></div>
-            <div class="next-strip" style="display:none" aria-label="次の授業"><span class="ns-main" id="ns-main"></span><span class="ns-time" id="ns-time"></span><span class="geo-chip" id="geo-chip" role="status" aria-label="現在地：四谷キャンパスにいます" hidden style="display:none"><i aria-hidden="true"></i>四谷キャンパスにいます</span></div>
+            <div class="next-strip" style="display:none" aria-label="授業案内"><span class="ns-main" id="ns-main"></span><span class="ns-time" id="ns-time"></span></div>
             <div class="tt-dash" id="tt-week-changes" hidden></div>
             <div class="tt-dash" id="tt-deadlines" hidden></div>
             <div class="tt" id="tt-grid" role="grid" aria-label="週間時間割"></div>
@@ -4515,7 +4524,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <div class="rev-gate-t">口コミはログインすると見られます</div>
               <p class="rev-gate-p">他の学生が書いた授業の口コミを見るには、<span style="white-space:nowrap">ログイン</span>が必要です。</p>
               <div class="rev-gate-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>ログインは約5秒で終わります</div>
-              <button class="rev-gate-btn" id="rev-gate-btn" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5.1L1.3 17.2C3.3 21.2 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.3 6.8C.5 8.4 0 10.1 0 12s.5 3.6 1.3 5.2l3.9-2.9z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.8 1.3 6.8l3.9 2.9c.9-2.9 3.6-5 6.8-5z"/></svg>Googleでログイン</button><p style="margin-top:10px;text-align:center;font-size:12px;line-height:1.7;color:#8a8a95">本アプリは非公式サービスです。大学およびその関係機関とは関係ありません。</p><p style="margin-top:10px;text-align:center;font-size:12px;line-height:1.7;color:#8a8a95">ログインすると、<a href="terms.html" style="color:#8a8a95;text-decoration:underline">利用規約</a>および<a href="privacy.html" style="color:#8a8a95;text-decoration:underline">プライバシーポリシー</a>に同意したものとみなします</p>
+              <button class="rev-gate-btn" id="rev-gate-btn" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5.1L1.3 17.2C3.3 21.2 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.3 6.8C.5 8.4 0 10.1 0 12s.5 3.6 1.3 5.2l3.9-2.9z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.8 1.3 6.8l3.9 2.9c.9-2.9 3.6-5 6.8-5z"/></svg>Googleでログイン</button><p style="margin-top:10px;text-align:center;font-size:12px;line-height:1.7;color:#8a8a95">ログインすると、<a href="terms.html" style="color:#8a8a95;text-decoration:underline">利用規約</a>および<a href="privacy.html" style="color:#8a8a95;text-decoration:underline">プライバシーポリシー</a>に同意したものとみなします</p>
             </div>
             <div class="rev-wrap">
               <div class="rev-head"><span>上智大学の授業評価・口コミ</span><span class="tk2-count">授業評価数 <b id="rev-total-num">0</b>件</span></div>
@@ -4637,6 +4646,85 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <div id="annd-linkwrap"></div>
             </div>
           </div>
+          <style id="hearing-review-style">
+            /* 聞き取りカード：左の線だけ残す。バッジと注記は出さない（2026-12-20 本人の指示） */
+            .hrv-card{ border:1px solid var(--app-line); border-left:3px solid var(--claret); border-radius:0; background:var(--app-card); padding:13px 15px; margin:0 0 14px; }
+            .rev-wrap > .hrv-card{ margin:0; }
+            .hrv-line{ font-size:15.5px; font-weight:800; color:var(--app-ink); line-height:1.5; }
+            .hrv-stars{ font-size:13px; color:#e07f13; font-weight:700; margin-top:5px; letter-spacing:1px; }
+            .hrv-stars span{ color:var(--app-sub); font-weight:700; letter-spacing:0; margin-right:6px; }
+            .hrv-items{ margin-top:10px; display:flex; flex-direction:column; }
+            .hrv-item{ display:flex; gap:10px; padding:6px 0; border-top:1px solid var(--app-line); font-size:13px; }
+            .hrv-item .k{ width:118px; flex:0 0 auto; color:var(--app-sub); font-weight:700; }
+            .hrv-item .v{ color:var(--app-ink); font-weight:600; }
+            .hrv-cmt{ font-size:13.5px; line-height:1.65; color:var(--app-ink); margin:10px 0 0; }
+            .hrv-tags{ display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; }
+            @media (prefers-color-scheme: dark){
+              html:not([data-appearance="light"]) .hrv-tags .rev-chip{ color:#f2a9bc; background:rgba(242,169,188,.13); }
+              html:not([data-appearance="light"]) .hrv-card{ border-left-color:#a52a44; }
+            }
+            html[data-appearance="dark"] .hrv-tags .rev-chip{ color:#f2a9bc; background:rgba(242,169,188,.13); }
+            html[data-appearance="dark"] .hrv-card{ border-left-color:#a52a44; }
+          </style>
+          <script id="hearing-review-loader">
+          /* ===== 聞き取りデータ（2026-12-20） =====
+             静的同梱の hearing-reviews.js（約36KB）を読む。起動の経路には
+             入れず、初回描画後の空き時間に背景で読む。口コミタブを開いた時と
+             科目のレビュー欄を開いた時にも読みに行き、到着したらその画面を
+             描き直すので、背景ロードが間に合わなくても取りこぼさない。
+             読み込みに失敗したら聞き取りが出ないだけで、アプリは今まで通り動く
+             （次にタブやレビュー欄を開いた時にもう一度試す）。 */
+          (function(){
+            var state=0, byCode={}, cbs=[];
+            function ready(){ return state===2; }
+            function fire(){ var q=cbs; cbs=[]; q.forEach(function(f){ try { f(); } catch(e){} }); }
+            window.__hearingReviewsReady=ready;
+            window.__onHearingReviews=function(cb){ if (ready()){ try { cb(); } catch(e){} } else cbs.push(cb); };
+            window.__loadHearingReviews=function(cb){
+              if (cb) window.__onHearingReviews(cb);
+              if (state!==0) return;
+              state=1;
+              var sc=document.createElement('script');
+              sc.src='hearing-reviews.js';
+              sc.async=true;
+              sc.onload=function(){
+                var list=window.__HEARING_SUBJECTS;
+                if (!Array.isArray(list)){ state=0; return; }
+                list.forEach(function(h){ (h.codes||[]).concat(h.sib||[]).forEach(function(c){ byCode[c]=h; }); });
+                state=2; fire();
+              };
+              sc.onerror=function(){ state=0; if (sc.parentNode) sc.parentNode.removeChild(sc); };
+              document.head.appendChild(sc);
+            };
+            window.__hearingForCode=function(code){ return (ready() && byCode[code]) || null; };
+            window.__hearingSubjects=function(){ return ready()? (window.__HEARING_SUBJECTS||[]) : []; };
+            function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'＜').replace(/"/g,'&quot;'); }
+            /* 聞き取りカード。参考になった・編集・削除・投稿者名・投稿日は出さない。バッジと注記も出さない（2026-12-20 本人の指示）。件数・平均に数えない仕組みは変えていない。 */
+            window.__hearingCardHTML=function(h){
+              if (!h) return '';
+              var stars=''; for (var i=1;i<=5;i++) stars+=(i<=h.rakutan?'★':'☆');
+              var items=[['出席確認',h.attendance],['試験・レポート',h.exam],['課題',h.kadai],
+                         ['グループワーク',h.gw],['授業形式',h.format]]
+                .filter(function(x){ return x[1]; })
+                .map(function(x){ return '<div class="hrv-item"><span class="k">'+x[0]+'</span><span class="v">'+esc(x[1])+'</span></div>'; }).join('');
+              return '<div class="hrv-card">'
+                +'<div class="hrv-line">'+esc(h.line)+'</div>'
+                +'<div class="hrv-stars"><span>楽単度</span>'+stars+' '+h.rakutan+'</div>'
+                +'<div class="hrv-items">'+items+'</div>'
+                +(h.comment? '<p class="hrv-cmt">'+esc(h.comment)+'</p>' : '')
+                +((h.tags&&h.tags.length)? '<div class="hrv-tags">'+h.tags.map(function(t){ return '<span class="rev-chip">'+esc(t)+'</span>'; }).join('')+'</div>' : '')
+                +'</div>';
+            };
+            document.addEventListener('click', function(e){
+              if (e.target.closest && e.target.closest('[data-view="view-review"]')) window.__loadHearingReviews();
+            });
+            window.addEventListener('load', function(){
+              var go=function(){ window.__loadHearingReviews(); };
+              if (window.requestIdleCallback) window.requestIdleCallback(go, {timeout:3000});
+              else setTimeout(go, 800);
+            });
+          })();
+          </script>
           <script>
           (function(){
             var LIGHT={};
@@ -4660,8 +4748,32 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                  ある科目だけ（realCourse は科目名・教員を科目データから取る）。 */
               COURSES=[];
               Object.keys(realByCode).forEach(function(code){ if (realByCode[code].reviews.length) COURSES.push(realCourse(code, null)); });
+              /* 聞き取りは実レビューの科目に添えるだけにして、reviews には入れない
+                 （件数・平均・端末キャッシュが実レビューのままになる）。
+                 実レビューが無い科目は、ブロック違いをまとめて代表コードで1行出す。 */
+              var claimed={};
+              COURSES.forEach(function(c){
+                var h=window.__hearingForCode(c.code);
+                if (h){ c.hearing=h; claimed[h.code]=1; }
+              });
+              window.__hearingSubjects().forEach(function(h){
+                if (claimed[h.code]) return;
+                COURSES.push({ code:h.code, name:h.name, fac:h.fac, teacher:h.teacher, att:'', eval:'',
+                  reviews:[], hearing:h, hearingListed:true });
+              });
             }
-            function avg(c,k){ var a=c.reviews.map(function(r){return r[k];}); return a.length? a.reduce(function(x,y){return x+y;},0)/a.length : 0; }
+            function listedIdx(){
+              var out=[];
+              COURSES.forEach(function(c,i){ if (c.reviews.length || c.hearingListed) out.push(i); });
+              return out;
+            }
+            function avg(c,k){ var a=c.reviews.map(function(r){return r[k];}).filter(function(v){return v>0;}); return a.length? a.reduce(function(x,y){return x+y;},0)/a.length : null; }
+            /* 一覧で比べる値。実レビューの答えがあればそれを使い、無ければ聞き取りの
+               楽単度だけを当てる（充実度は聞いていないので null のまま）。 */
+            function axisAvg(c,k){ var v=avg(c,k); if (v!=null) return v; return (k===1 && c.hearing)? c.hearing.rakutan : null; }
+            /* ランキングは答えのある軸だけの平均で比べる。合計で比べると、
+               楽単度しか無い科目が最初から半分にされてしまう。 */
+            function rankScore(c){ var vs=[axisAvg(c,0),axisAvg(c,1)].filter(function(v){return v!=null;}); return vs.length? vs.reduce(function(x,y){return x+y;},0)/vs.length : 0; }
             function r05(v){ return Math.round(v*2)/2; }
             function fmt(v){ return (v%1===0)? String(v) : v.toFixed(1); }
             function esc(t){ return (t||'').replace(/</g,'＜'); }
@@ -4670,15 +4782,18 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               return '<span class="rev-stars'+(big?' big':'')+'"><span class="rev-stars-bg">★★★★★</span><span class="rev-stars-fg" style="width:'+pct+'%">★★★★★</span></span>';
             }
             function scoreLine(lab, v){
+              if (!v) return '<span class="rev-lab">'+lab+'</span><span class="rev-num">－</span>';
               return '<span class="rev-lab">'+lab+'</span>'+stars(v)+'<span class="rev-num">'+fmt(v)+'</span>';
             }
             function rowHTML(ci, rank, extra){
-              var c=COURSES[ci], j=r05(avg(c,0)), r=r05(avg(c,1)), last=c.reviews[0];
-              return '<div class="rev-row'+(extra?' rev-extra':'')+'" data-course="'+ci+'"'+(extra?' hidden':'')+'>'+(rank? '<span class="rev-rank">'+rank+'</span>' : '')+'<div class="rev-row-main"><div class="rev-row-head">'+(rank? '' : '<span class="rev-new">NEW</span>')+'<span class="rev-name">'+esc(c.name)+'</span><span class="rev-count">('+c.reviews.length+')</span><span class="rev-chev">›</span></div>'
+              var c=COURSES[ci], ja=axisAvg(c,0), ra=axisAvg(c,1), last=c.reviews[0];
+              var j=ja==null? null : r05(ja), r=ra==null? null : r05(ra);
+              var hearingOnly=!c.reviews.length && c.hearing;
+              return '<div class="rev-row'+(extra?' rev-extra':'')+'" data-course="'+ci+'"'+(extra?' hidden':'')+'>'+(rank? '<span class="rev-rank">'+rank+'</span>' : '')+'<div class="rev-row-main"><div class="rev-row-head">'+((rank || hearingOnly)? '' : '<span class="rev-new">NEW</span>')+'<span class="rev-name">'+esc(c.name)+'</span>'+(c.reviews.length? '<span class="rev-count">('+c.reviews.length+')</span>' : '')+'<span class="rev-chev">›</span></div>'
                 +'<div class="rev-fac">'+esc(c.fac)+' '+esc(c.teacher)+'先生</div>'
                 +'<div class="rev-score-line">'+scoreLine('充実', j)+scoreLine('楽単', r)+'</div>'
                 +'<div class="rev-chips">'+(c.att? '<span class="rev-chip">'+c.att+'</span>' : '')+(c.eval? '<span class="rev-chip">'+c.eval+'</span>' : '')+'</div>'
-                +'<p class="rev-cmt">'+esc(last[2])+'</p></div></div>';
+                +'<p class="rev-cmt">'+esc(last? last[2] : (c.hearing? c.hearing.line : ''))+'</p></div></div>';
             }
             var revExpanded={}, revLast={};
             function fill(id, list, ranked){
@@ -4713,7 +4828,9 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             function ensureCourse(code){
               for (var i=0;i<COURSES.length;i++) if (COURSES[i].code===code) return i;
               var L=lightMap()[code];
-              COURSES.push({ code:code, name:L?L.title:code, fac:L?L.fac:'', teacher:L?L.teacher:'', att:'', eval:'', reviews:[] });
+              /* 詳細ではブロック違い・兄弟コードでも聞き取りを出す。一覧には出さない
+                 （hearingListed を付けない）ので、同じ科目が2行に増えることはない。 */
+              COURSES.push({ code:code, name:L?L.title:code, fac:L?L.fac:'', teacher:L?L.teacher:'', att:'', eval:'', reviews:[], hearing:window.__hearingForCode(code) });
               return COURSES.length-1;
             }
             function buildPicker(){
@@ -4735,15 +4852,21 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             }
             function renderAll(){
               updateGate();
-              var all=COURSES.map(function(_,i){return i;});
-              fill('rev-latest', all.slice().sort(function(a,b){
+              var all=listedIdx();
+              /* 最新の評価と充実度は実レビューだけ。聞き取りは投稿日も充実度も無い。
+                 楽単度とランキング（一覧）には入るので、検索でも見つかる。 */
+              fill('rev-latest', all.filter(function(i){return COURSES[i].reviews.length;}).sort(function(a,b){
                 var ta=(COURSES[a].raw&&COURSES[a].raw.length)?(COURSES[a].raw[0].ts||0):0;
                 var tb=(COURSES[b].raw&&COURSES[b].raw.length)?(COURSES[b].raw[0].ts||0):0;
                 return tb-ta;
               }), false);
-              fill('rev-rakutan', all.filter(function(i){return r05(avg(COURSES[i],1))>=4;}), false);
-              fill('rev-juujitsu', all.filter(function(i){return r05(avg(COURSES[i],0))>=4;}), false);
-              fill('rev-ranking', all.slice().sort(function(a,b){ return (avg(COURSES[b],0)+avg(COURSES[b],1))-(avg(COURSES[a],0)+avg(COURSES[a],1)); }), true);
+              fill('rev-rakutan', all.filter(function(i){ var v=axisAvg(COURSES[i],1); return v!=null && r05(v)>=4; }), false);
+              fill('rev-juujitsu', all.filter(function(i){ var v=avg(COURSES[i],0); return v!=null && r05(v)>=4; }), false);
+              fill('rev-ranking', all.slice().sort(function(a,b){
+                return (rankScore(COURSES[b])-rankScore(COURSES[a]))
+                  || (COURSES[b].reviews.length-COURSES[a].reviews.length)
+                  || String(COURSES[a].name).localeCompare(String(COURSES[b].name),'ja');
+              }), true);
               document.getElementById('rev-total-num').textContent=COURSES.reduce(function(n,c){return n+c.reviews.length;},0);
               buildPicker();
               buildFacChips();
@@ -4775,9 +4898,14 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                   +'<div class="rev-t-meta">'+person+'<span>'+esc(teacher)+'先生</span></div>';
                 if (it.ex && it.n){
                   inner+='<div class="rev-t-snip2">'+quote+'<span>'+esc(it.ex.reviews[0][2])+'</span></div>'
-                    +'<div class="rev-t-scores"><span class="rev-t-score"><span class="rev-chip">充実</span>'+stars(r05(avg(it.ex,0)))+'<span class="rev-num">'+fmt(r05(avg(it.ex,0)))+'</span></span><span class="rev-t-score"><span class="rev-chip">楽単</span>'+stars(r05(avg(it.ex,1)))+'<span class="rev-num">'+fmt(r05(avg(it.ex,1)))+'</span></span></div>';
+                    +'<div class="rev-t-scores">'+[['充実',0],['楽単',1]].map(function(x){ var v=avg(it.ex,x[1]); return '<span class="rev-t-score"><span class="rev-chip">'+x[0]+'</span>'+(v==null? '<span class="rev-num">－</span>' : stars(r05(v))+'<span class="rev-num">'+fmt(r05(v))+'</span>')+'</span>'; }).join('')+'</div>';
                   var raw=it.ex.raw && it.ex.raw[0];
                   if (raw && raw.ts){ var d=new Date(raw.ts); inner+='<div class="rev-t-meta">'+cal+'<span>'+d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+'</span></div>'; }
+                } else if (window.__hearingForCode(it.code)) {
+                  var hh=window.__hearingForCode(it.code);
+                  inner+='<div class="rev-t-meta"><span>'+esc(it.fac)+'</span></div>'
+                    +'<div class="rev-t-snip2">'+quote+'<span>'+esc(hh.line)+'</span></div>'
+                    +'<div class="rev-t-scores"><span class="rev-t-score"><span class="rev-chip">楽単</span>'+stars(hh.rakutan)+'<span class="rev-num">'+hh.rakutan+'</span></span></div>';
                 } else {
                   inner+='<div class="rev-t-meta"><span>'+esc(it.fac)+'</span></div><div class="rev-t-none">口コミはまだありません</div>';
                 }
@@ -4810,7 +4938,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               if (!full && rv[3]) meta.push(esc(rv[3]));
               if (meta.length) h+='<div class="rev-one-meta">'+meta.join(' ・ ')+'</div>';
               h+='</div>';
-              function srow(lab, v){ return '<div class="rev-one-srow"><span class="lab">'+lab+'</span>'+stars(v)+'<span class="rev-num">'+fmt(v)+'</span></div>'; }
+              function srow(lab, v){ return '<div class="rev-one-srow"><span class="lab">'+lab+'</span>'+(v? stars(v)+'<span class="rev-num">'+fmt(v)+'</span>' : '<span class="rev-num">－</span>')+'</div>'; }
               var sc=srow('楽単度', rv[1])+srow('内容充実度', rv[0]);
               if (full && full.failRisk) sc+=srow('落単度', full.failRisk);
               if (full && full.testDiff) sc+=srow('テストの難易度', full.testDiff);
@@ -4862,21 +4990,25 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               }).join('');
               var extra='';
               if (c.real && c.raw){
-                var fA=c.raw.reduce(function(n,x){return n+(x.f||0);},0)/c.raw.length, tA=c.raw.reduce(function(n,x){return n+(x.t||0);},0)/c.raw.length;
-                if (fA>0) extra+='<div class="rev-d-score"><span class="rev-lab">落単度</span>'+stars(fA, true)+'<span class="rev-num">'+fA.toFixed(1)+'</span></div>';
-                if (tA>0) extra+='<div class="rev-d-score"><span class="rev-lab">テスト</span>'+stars(tA, true)+'<span class="rev-num">'+tA.toFixed(1)+'</span></div>';
+                /* 落単度・テストも未回答を0として平均に入れない */
+                var rawAvg=function(k){ var a=c.raw.map(function(x){return x[k]||0;}).filter(function(v){return v>0;}); return a.length? a.reduce(function(x,y){return x+y;},0)/a.length : null; };
+                var fA=rawAvg('f'), tA=rawAvg('t');
+                if (fA!=null) extra+='<div class="rev-d-score"><span class="rev-lab">落単度</span>'+stars(fA, true)+'<span class="rev-num">'+fA.toFixed(1)+'</span></div>';
+                if (tA!=null) extra+='<div class="rev-d-score"><span class="rev-lab">テスト</span>'+stars(tA, true)+'<span class="rev-num">'+tA.toFixed(1)+'</span></div>';
               }
               document.getElementById('rev-d-body').innerHTML=
                 '<div><div class="rev-d-title">'+esc(c.teacher)+'先生の「'+esc(c.name)+'」の評価・口コミ</div>'
                 +'<div class="rev-fac">'+esc(c.fac)+' ・ 口コミ '+c.reviews.length+'件</div></div>'
                 +'<button class="rev-teacher-btn" id="rev-teacher-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9L12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/></svg>この先生の他の授業を確認する<span class="chev">›</span></button>'
-                +'<div class="rev-d-panel">'
-                +'<div class="rev-d-score"><span class="rev-lab">充実度</span>'+stars(j, true)+'<span class="rev-num">'+j.toFixed(1)+'</span></div>'
-                +'<div class="rev-d-score"><span class="rev-lab">楽単度</span>'+stars(r, true)+'<span class="rev-num">'+r.toFixed(1)+'</span></div>'
+                + window.__hearingCardHTML(c.hearing)
+                /* 実レビューが無い科目に「－」だけのパネルは出さない */
+                +(c.reviews.length? '<div class="rev-d-panel">'
+                +'<div class="rev-d-score"><span class="rev-lab">充実度</span>'+(j==null? '<span class="rev-num">－</span>' : stars(j, true)+'<span class="rev-num">'+j.toFixed(1)+'</span>')+'</div>'
+                +'<div class="rev-d-score"><span class="rev-lab">楽単度</span>'+(r==null? '<span class="rev-num">－</span>' : stars(r, true)+'<span class="rev-num">'+r.toFixed(1)+'</span>')+'</div>'
                 + extra
                 +(c.att? '<div class="rev-d-attr"><span class="rev-lab">出席</span><span class="rev-chip">'+c.att+'</span></div>' : '')
                 +(c.eval? '<div class="rev-d-attr"><span class="rev-lab">評価方法</span><span class="rev-chip">'+c.eval+'</span></div>' : '')
-                +'</div>'
+                +'</div>' : '')
                 +'<button class="rev-write" id="rev-write" type="button">＋ レビューを書く</button>'
                 +'<div class="rev-form" id="rev-form" hidden>'
                 +'<div class="rev-form-t">タップして評価</div>'
@@ -4997,21 +5129,22 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               } else {
                 if (fFac && (c.fac||'').indexOf(fFac)!==0) return false;
               }
-              var lvOn=Object.keys(fLevels).length>0;
-              if (lvOn && !fLevels[levelOf(r05(avg(c,1)))]) return false;
-              var jOn=Object.keys(fJLevels).length>0;
-              if (jOn && !fJLevels[levelOf(r05(avg(c,0)))]) return false;
+              var lvOn=Object.keys(fLevels).length>0, rv=axisAvg(c,1);
+              if (lvOn && (rv==null || !fLevels[levelOf(r05(rv))])) return false;
+              var jOn=Object.keys(fJLevels).length>0, jv=avg(c,0);
+              if (jOn && (jv==null || !fJLevels[levelOf(r05(jv))])) return false;
               if (Object.keys(fAtt).length>0){
                 var set={};
                 if (c.real && c.raw){ c.raw.forEach(function(x){ if(x.att) set[x.att]=1; }); }
                 else if (c.att==='出席なし'){ set['なし']=1; }
                 else if (c.att==='出席あり'){ set['毎回']=1; set['時々']=1; }
+                if (c.hearing && c.hearing.attendance) set[c.hearing.attendance]=1;
                 if (!Object.keys(fAtt).some(function(k){ return set[k]; })) return false;
               }
               if (Object.keys(fTags).length>0){
-                if (!(c.real && c.raw)) return false;
                 var tset={};
-                c.raw.forEach(function(x){ var tg=(x.full && x.full.tags)||[]; tg.forEach(function(t){ tset[t]=1; }); });
+                if (c.real && c.raw) c.raw.forEach(function(x){ var tg=(x.full && x.full.tags)||[]; tg.forEach(function(t){ tset[t]=1; }); });
+                if (c.hearing) (c.hearing.tags||[]).forEach(function(t){ tset[t]=1; });
                 if (!Object.keys(fTags).some(function(k){ return tset[k]; })) return false;
               }
               return true;
@@ -5166,12 +5299,15 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                   if (rst.reviews.length!==rBefore) changed=true;
                 }
               }
+              /* rebuild で並びが変わるので、開いている科目はコードで引き直す
+                 （聞き取りだけだった科目に実レビューが届くと位置が動く） */
+              var openCode=(curDetail>=0 && COURSES[curDetail])? COURSES[curDetail].code : null;
               if (changed){ saveCache(); rebuild(); renderAll(); }
               try {
                 var dv=document.getElementById('view-review-detail');
-                if (dv && dv.classList.contains('on') && curDetail>=0){
+                if (dv && dv.classList.contains('on') && openCode){
                   var f=document.getElementById('rev-form');
-                  if (!f || f.hidden) openDetail(curDetail);
+                  if (!f || f.hidden) openDetail(ensureCourse(openCode));
                 }
               } catch(e){}
             }
@@ -5227,7 +5363,8 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               loadedCodes[c.code]=1;
               try { window.__fbLoadReviews(c.code, c.teacher); } catch(e){}
             }
-            function loadAllListed(){ COURSES.forEach(loadCourseReviews); }
+            /* 聞き取りだけの100科目まで読みに行かない（開いた科目だけ読む） */
+            function loadAllListed(){ COURSES.forEach(function(c){ if (c.reviews.length) loadCourseReviews(c); }); }
             function discoverLoads(){
               if (!window.__fbAccount || typeof window.__fbLoadReviews!=='function') return;
               var fName=document.getElementById('rev-in-name').value.trim(), fTeacher=document.getElementById('rev-in-teacher').value.trim();
@@ -5270,6 +5407,15 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             setTimeout(function(){ clearInterval(iv); }, 30000);
             rebuild(); renderAll();
             window.addEventListener('load', function(){ rebuild(); renderAll(); });
+            window.__onHearingReviews(function(){
+              var code=(curDetail>=0 && COURSES[curDetail])? COURSES[curDetail].code : null;
+              rebuild(); renderAll();
+              if (!code) return;
+              var dv=document.getElementById('view-review-detail'), f=document.getElementById('rev-form');
+              /* 書いている途中のフォームは消さない */
+              if (dv && dv.classList.contains('on') && (!f || f.hidden)) openDetail(ensureCourse(code));
+              else curDetail=ensureCourse(code);
+            });
           })();
           </script>
 
@@ -6585,9 +6731,8 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                 <h3>表示する時限数</h3>
                 <p>授業がない時限の行は消せます。行を消しても、その行の科目データは消えません（表示だけ隠れます）。</p>
                 <div class="density-seg" id="ttset-maxp" role="group" aria-label="表示する時限数">
-                  <button type="button" data-maxp="4" aria-pressed="false">4限まで</button>
-                  <button type="button" data-maxp="5" aria-pressed="false">5限まで</button>
-                  <button type="button" data-maxp="6" aria-pressed="true" class="on">6限まで</button>
+                  <button type="button" data-maxp="5" aria-pressed="true" class="on">5限まで</button>
+                  <button type="button" data-maxp="6" aria-pressed="false">6限まで</button>
                 </div>
                 <p class="ttset-note" id="ttset-note"></p>
               </div>
@@ -6810,7 +6955,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
                   <button type="button" class="profile-edit-btn" id="btn-google-login"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5.1L1.3 17.2C3.3 21.2 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.3 6.8C.5 8.4 0 10.1 0 12s.5 3.6 1.3 5.2l3.9-2.9z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.8 1.3 6.8l3.9 2.9c.9-2.9 3.6-5 6.8-5z"/></svg>Googleでログイン</button>
                   <button type="button" class="fb-apple-btn" id="btn-apple-login"><svg viewBox="0 0 384 512" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>Appleでサインイン</button>
                 </div>
-                <p class="fb-acct-status" id="fb-login-status" role="status"></p><p style="margin-top:10px;font-size:12px;line-height:1.7;color:#8a8a95">本アプリは非公式サービスです。大学およびその関係機関とは関係ありません。</p><p style="margin-top:10px;font-size:12px;line-height:1.7;color:#8a8a95">ログインすると、<a href="terms.html" style="color:#8a8a95;text-decoration:underline">利用規約</a>および<a href="privacy.html" style="color:#8a8a95;text-decoration:underline">プライバシーポリシー</a>に同意したものとみなします</p>
+                <p class="fb-acct-status" id="fb-login-status" role="status"></p><p style="margin-top:10px;font-size:12px;line-height:1.7;color:#8a8a95">ログインすると、<a href="terms.html" style="color:#8a8a95;text-decoration:underline">利用規約</a>および<a href="privacy.html" style="color:#8a8a95;text-decoration:underline">プライバシーポリシー</a>に同意したものとみなします</p>
               </div>
               <div id="fb-logged-in" hidden>
                 <div class="fb-acct-row">
@@ -6866,7 +7011,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
               <button type="button" class="fb-logout-btn" id="btn-logout">ログアウト</button>
               <button type="button" class="fb-delete-btn" id="btn-acct-delete">アカウントを削除</button>
             </div>
-            <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">本アプリは、時間割・出欠・課題の管理と科目情報の閲覧ができる非公式サービスです。大学およびその関係機関とは関係ありません。履修登録など正式な手続きは大学の公式システムで行ってください。</p>
+            <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
             
           </div>
@@ -7118,6 +7263,70 @@ window.__loadScriptOnce = function(src){
         clones.forEach(function(v){ COURSES.push(v); });
       }
       __ensureOdClones();
+      /* ===== 通年科目（2026-12-18） =====
+         回数だけでは判定しない。2026年度データの実測では、全28回712科目の
+         うち681科目は週2コマの半期科目（14週×2コマ）で、毎週2回進むのが
+         正しい。シラバス原文に「学期：通年／FULL YEAR」と明記があり、かつ
+         授業計画28回が春14回＋秋14回に分けられるのは下の2科目だけだった
+         （FES64800 シェイクスピア入門／FLG61200 翻訳論。どちらもカタログには
+         春学期の行しか無く、秋学期の時間割・検索には出てこなかった）。
+         同じく通年明記の卒業研究II 3科目は計画15回で曜限なしのため、
+         半期への分割を推測で作らず対象外にしている。
+         扱い：秋学期側の複製レコード（annualVirtual）を COURSES に足し、
+         授業計画と出欠は表示中の学期の範囲（春＝第1〜14回／秋＝第15〜28回）
+         に絞る。出欠のキーは従来どおり通年の通し番号（0〜27）のままなので、
+         保存済みの記録が別の回へずれることはない。配置キー
+         （code|day|period）も両学期で同じため、春に入れれば秋にも入る。
+         単位数は byCode が春のレコードを返すため秋に二重計上されない。 */
+      var __ANNUAL = { "FES64800": { src: "spring", total: 28, split: 14 }, "FLG61200": { src: "spring", total: 28, split: 14 } };
+      function annualOf(c){ return (c && __ANNUAL[c.code]) || null; }
+      function annualRange(c){
+        var a = annualOf(c); if (!a) return null;
+        return c.term === "autumn" ? { from: a.split, to: a.total } : { from: 0, to: a.split };
+      }
+      /* 科目コードだけ渡される出欠まわりでは、表示中の学期のレコードを正とする
+         （通年科目で春のレコードを掴むと、秋でも第1〜14回を集計してしまう） */
+      function courseForSess(code){
+        var f = null;
+        COURSES.forEach(function(x){ if (!f && x.code === code && x.term === TT_TERM && !x.odVirtual) f = x; });
+        return f || byCode(code);
+      }
+      function sessBounds(c, total){ return annualRange(c) || { from: 0, to: total }; }
+      function __ensureAnnualClones(){
+        var have = {};
+        COURSES.forEach(function(c){ if (c) have[c.code + "|" + c.term + "|" + c.day + "|" + c.period] = 1; });
+        var clones = [];
+        COURSES.forEach(function(c){
+          var a = annualOf(c);
+          if (!a || c.odVirtual || c.annualVirtual || c.term !== a.src) return;
+          var v = {}; for (var k in c) v[k] = c[k];
+          v.term = a.src === "spring" ? "autumn" : "spring";
+          v.annualVirtual = true;
+          if (have[v.code + "|" + v.term + "|" + v.day + "|" + v.period]) return;
+          clones.push(v);
+        });
+        clones.forEach(function(v){ COURSES.push(v); });
+      }
+      /* 通年科目の開催週：その授業が実際にあった週だけを学期初めから数え、
+         各週のコマ日付を返す。丸ごと休講・冬季休業の週は数えない
+         （授業計画の「今週」判定が使う週テーマ型の数え方と同じ）。 */
+      function annualWeekDates(c){
+        var slots = offeringSlots(c);
+        if (!slots.length || !TERM_STARTS[c.term]) return [];
+        var base = parseDateStr(TERM_STARTS[c.term]); if (!base) return [];
+        var baseDow = (base.getDay() + 6) % 7, out = [];
+        for (var w = 1; w <= 40 && out.length < 20; w++){
+          var ds = [];
+          for (var si = 0; si < slots.length; si++){
+            var off = (slots[si].day - baseDow + 7) % 7;
+            var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + (w - 1) * 7 + off);
+            if (isClassDay(d)) ds.push(d);
+          }
+          if (ds.length) out.push(ds);
+        }
+        return out;
+      }
+      __ensureAnnualClones();
       /* ===== 詳細データの遅延読み込み（軽量化 2026-11-22） =====
          成績評価・授業計画・概要など重い項目は courses-rich-N.js 側に残し、最初は軽い一覧だけ読む。
          科目の詳細を開いた時に、その科目が入っているファイル1つだけを読み込んで項目を合体させる。 */
@@ -7255,6 +7464,7 @@ window.__loadScriptOnce = function(src){
           }
         });
         __ensureOdClones();
+        __ensureAnnualClones();
         /* 起動時に実体が無く保留していた ov を、到着した実体へ適用する */
         Object.keys(__pendingOv).forEach(function(k){
           var c = byKey[k]; if (!c) return;
@@ -7361,7 +7571,7 @@ window.__loadScriptOnce = function(src){
         if (typeof window.__rgTtChanged === "function"){ try{ window.__rgTtChanged(); }catch(e){} }
       }
       var CHECK_LABEL = { pass:["照合：合格","b-pass"], part:["照合：一部","b-part"], not:["照合：未確認","b-not"] };
-      var SEGCOLORS = ["#7d2233","#e08a2e","#0e7c7b","#3d5a99","#8a8f3d","#7a4f9d","#cf6f92","#96613a"];
+      var SEGCOLORS = ["#00B8A9","#8358F5","#F0408C","#FF9F1C","#34A853","#7a4f9d","#cf6f92","#96613a"];
       var attState = {}; /* code -> {a,l,x} (derived from per-session records) */
       var sessState = {}; /* code -> { planIndex: "a"|"l"|"x" } : which session was missed is kept, not just a count */
       /* ===== 授業計画・開催・出欠の分離モデル（2026-12-06 正式実装） =====
@@ -7404,6 +7614,8 @@ window.__loadScriptOnce = function(src){
       }
       function meetingsTotal(c){
         var si = sessionItems(c).length;
+        var __ar = annualRange(c);
+        if (__ar) return si ? (__ar.to - __ar.from) : 0;   /* 通年: この学期の回数だけ（春14／秋14）。計画未読込時は従来どおり0 */
         var slots = offeringSlots(c);
         if (!slots.length) return si;               /* オンデマンド等: 計画項目を開催として扱う */
         if (planConf(c) === "rule") return si;      /* 対応が規則として立つ科目は計画回数＝開催数 */
@@ -7445,6 +7657,18 @@ window.__loadScriptOnce = function(src){
         var pos = -1;
         for (var i = 0; i < slots.length; i++){ if (slots[i].day === dow && slots[i].period === c.period) pos = i; }
         if (pos < 0) return -1;
+        var __ar2 = annualRange(c);
+        if (__ar2){
+          /* 通年: 計画は週に1回分なので、その日付が入る開催週の回へ対応させる。
+             週2コマでも同じ週の2コマは同じ回を指す。返すのは通年の通し番号。 */
+          var __wks = annualWeekDates(c);
+          for (var __wi = 0; __wi < __wks.length; __wi++){
+            for (var __di = 0; __di < __wks[__wi].length; __di++){
+              if (__wks[__wi][__di].getTime() === target.getTime()) return __ar2.from + __wi;
+            }
+          }
+          return -1;
+        }
         var count = 0;
         for (var w = 1; w <= 40; w++){
           for (var si = 0; si < slots.length; si++){
@@ -7594,6 +7818,32 @@ window.__loadScriptOnce = function(src){
         }
         return false;
       }
+      /* round 63: 粗い測位（accuracy > 250m）の救済判定。誤差円の全体が
+         判定円のどれか1つに収まるときだけ「確実にキャンパス内」とする。
+         誤差円が収まるなら中心は必ずその円の中にあるので、圏外の測位が
+         出席に化けることはなく、誤出席側の保護は一切弱まらない。逆に
+         収まらない粗い測位は「不明」として、滞在区間を開くことも閉じる
+         こともしない（従来は一律に破棄していたため、屋内の粗い測位しか
+         取れない日は証拠が丸ごと消えていた）。 */
+      function geoCertainlyInside(lat, lon, acc){
+        if (geoDistanceM(lat, lon, GEO_CAMPUS.lat, GEO_CAMPUS.lon) + acc <= GEO_CAMPUS.radiusM) return true;
+        for (var i = 0; i < GEO_BLDGS.length; i++){
+          var b = GEO_BLDGS[i];
+          if (geoDistanceM(lat, lon, b.lat, b.lon) + acc <= b.r) return true;
+        }
+        return false;
+      }
+      /* 測位1件の内外判定：true=内側、false=外側、null=不明（粗すぎて
+         断定できない）。通常精度（250m以下）は従来どおり中心位置で判定
+         する（誤差円を円内に要求する方式は屋内でほぼ全滅するため採ら
+         ない。round 63 監査の実測：建物中心の測位は誤差65mで100%、
+         100mで99%、165mでも89%が従来判定で内側に入る）。 */
+      function geoFixVerdict(lat, lon, acc){
+        if (typeof acc === "number" && acc > 250){
+          return geoCertainlyInside(lat, lon, acc) ? true : null;
+        }
+        return geoOnCampusAt(lat, lon);
+      }
       var GEO_AUTO_LABEL = { a:"出席（四谷で自動）", l:"遅刻（四谷で自動）", x:"欠席（四谷で自動）" };
       function curIdxFor(c){
         /* Meeting モデル: 今週の最初の開催の連番（0始まり）を返す。計画項目の番号ではない */
@@ -7696,8 +7946,10 @@ window.__loadScriptOnce = function(src){
       }
       function sessCounts(code){
         var out = {a:0,l:0,x:0,c:0}; var m = sessState[code] || {};
-        Object.keys(m).forEach(function(k){ if (out[m[k]] !== undefined) out[m[k]]++; });
-        geoAutos.forEach(function(d){ if (d.code === code && !m[d.sessIdx] && out[d.kind] !== undefined) out[d.kind]++; });
+        var __r = annualRange(courseForSess(code));
+        function __in(i){ return !__r || (i >= __r.from && i < __r.to); }
+        Object.keys(m).forEach(function(k){ if (__in(parseInt(k, 10)) && out[m[k]] !== undefined) out[m[k]]++; });
+        geoAutos.forEach(function(d){ if (d.code === code && __in(d.sessIdx) && !m[d.sessIdx] && out[d.kind] !== undefined) out[d.kind]++; });
         return out;
       }
       /* 未記録の件数: 本人記録が無く、自動記録でも埋まっていない回だけを数える
@@ -7705,7 +7957,8 @@ window.__loadScriptOnce = function(src){
       function unrecCount(code, c, st){
         var n = meetingsTotal(c) - st.a - st.l - st.x;
         var m = sessState[code] || {};
-        Object.keys(m).forEach(function(k){ if (m[k] === "c") n--; });
+        var __r2 = annualRange(c);
+        Object.keys(m).forEach(function(k){ var __i = parseInt(k, 10); if (m[k] === "c" && (!__r2 || (__i >= __r2.from && __i < __r2.to))) n--; });
         return Math.max(0, n);
       }
 
@@ -7946,7 +8199,7 @@ window.__loadScriptOnce = function(src){
         if (geoPerCourse[c.code] === false) return false;
         var ch = effChange(c.code, ds);
         if (ch && ch.type === "cancel") return false;
-        if (planConf(c) === "rule" && idx >= meetingsTotal(c)) return false; /* 計画回数を超える開催には書かない */
+        if (planConf(c) === "rule"){ var __gb = sessBounds(c, meetingsTotal(c)); if (idx < __gb.from || idx >= (annualOf(c) ? __gb.to : meetingsTotal(c))) return false; } /* 計画回数を超える開催には書かない（通年はこの学期の範囲） */
         if (attDel[meetingId(c, idx)]) return false; /* 本人が削除した開催には自動で書き戻さない */
         if (sessState[c.code] && sessState[c.code][idx]) return false;      /* 本人記録は上書きしない */
         if (autoRecordFor(c.code, idx)) return false;
@@ -8096,6 +8349,11 @@ window.__loadScriptOnce = function(src){
           return;
         }
         presenceDrainBusy = true;
+        /* round 63: プラグインが応答を返さないまま固まると busy が
+           立ちっぱなしになり、以降の回収が全部黙って止まる。30秒で
+           busy を強制解除する（ack は finishDrain 経由でしか起きない
+           ため、解除しても証拠は失われない）。 */
+        setTimeout(function(){ presenceDrainBusy = false; }, 30000);
         try {
           plugin.getStoredPresence().then(function(res){
             presenceDrainBusy = false;
@@ -8134,8 +8392,9 @@ window.__loadScriptOnce = function(src){
               }
               /* kind === "fix"（座標つき）だけが内外の実測証拠になる */
               if (typeof rec.latitude !== "number" || typeof rec.longitude !== "number") return;
-              if (typeof rec.accuracy === "number" && rec.accuracy > 250) return; /* 粗い測位は出席判定に使わない（従来どおり） */
-              var on = geoOnCampusAt(rec.latitude, rec.longitude);
+              var verdict = geoFixVerdict(rec.latitude, rec.longitude, (typeof rec.accuracy === "number") ? rec.accuracy : null);
+              if (verdict === null) return; /* round 63: 粗すぎて内外が断定できない測位は、判定にも滞在の開閉にも使わない（時刻だけは上の evidenceTimes に残る） */
+              var on = verdict;
               if (ts >= geoPresenceTs){
                 if (on){ if (!geoPresenceOn) geoPresenceSince = ts; }
                 else geoPresenceSince = 0;
@@ -8198,7 +8457,10 @@ window.__loadScriptOnce = function(src){
                 if (tsA < ackCutoffMs) ackUpTo = recA.id;
                 else break;
               }
-              if (ackUpTo > 0 && typeof plugin.ackPresence === "function"){
+              /* round 63: カタログ未ロードのまま回収が進んだ場合は判定が
+                 一件も成立していないので、古いレコードでも ack しない
+                 （次回カタログが読めた時点の回収で判定させる）。 */
+              if (ackUpTo > 0 && COURSES && COURSES.length && typeof plugin.ackPresence === "function"){
                 try { var ap = plugin.ackPresence({ upToId: ackUpTo }); if (ap && typeof ap.catch === "function") ap.catch(function(){}); } catch (e) {}
               }
               renderGeoChip(); renderMapMe();
@@ -8456,10 +8718,12 @@ window.__loadScriptOnce = function(src){
           if (allowWebFallback) geoFetchPosition(false, true);
           return;
         }
-        if (typeof ev.accuracy === "number" && ev.accuracy > 250){
+        if (typeof ev.accuracy === "number" && ev.accuracy > 250 && !geoCertainlyInside(ev.latitude, ev.longitude, ev.accuracy)){
           /* 粗すぎる測位（おおよその位置のみ許可・屋内など）は出席判定・
              自動記録には使わない。ただしマップ表示には使う：捨てると
-             許可があっても「位置情報未取得です。」のまま固まってしまう。 */
+             許可があっても「位置情報未取得です。」のまま固まってしまう。
+             round 63: 誤差円全体が判定円に収まる（＝確実に内側の）粗い
+             測位だけはこの限りではなく、下の通常経路で判定に使う。 */
           geoLastLat = ev.latitude; geoLastLon = ev.longitude;
           geoLastAccuracy = ev.accuracy; geoPermDenied = false; geoFixFailed = false;
           renderMapMe();
@@ -9145,9 +9409,36 @@ window.__loadScriptOnce = function(src){
       function saveProfile(){
         var name = (document.getElementById("pf-name").value || "").trim();
         var err = document.getElementById("pf-err");
-        if (!name){ err.textContent = "表示名を入力してください。"; var fn1 = document.getElementById("pf-name"); fn1.classList.add("pf-invalid"); fn1.addEventListener("input", function h1(){ fn1.classList.remove("pf-invalid"); fn1.removeEventListener("input", h1); }); fn1.focus({ preventScroll: true }); if (err.scrollIntoView) err.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
-        var userId = (document.getElementById("pf-userid").value || "").trim().replace(/^@+/, "").toLowerCase();
-        if (!/^[a-z0-9_.]{3,20}$/.test(userId)){ err.textContent = "ユーザー名（@ID）は、半角の英数字と「_」「.」で3〜20文字にしてください。"; var fu1 = document.getElementById("pf-userid"); fu1.classList.add("pf-invalid"); fu1.addEventListener("input", function h2(){ fu1.classList.remove("pf-invalid"); fu1.removeEventListener("input", h2); }); fu1.focus({ preventScroll: true }); if (err.scrollIntoView) err.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+        /* エラー文（#pf-err）は保存ボタンの直上に出る。入力欄へのフォーカス
+           移動で画面が跳ぶと見えなくなるため、表示後にボタンごと画面内へ
+           寄せて、メッセージが必ず目に入るようにする。 */
+        function pfScrollToErr(){
+          var tgt = document.getElementById("pf-save") || err;
+          setTimeout(function(){ if (tgt && tgt.scrollIntoView) tgt.scrollIntoView({ block: "center", behavior: "smooth" }); }, 80);
+        }
+        function pfFieldErr(input, msg){
+          err.textContent = msg;
+          if (input){
+            input.classList.add("pf-invalid");
+            input.addEventListener("input", function h(){ input.classList.remove("pf-invalid"); input.removeEventListener("input", h); });
+            input.focus({ preventScroll: true });
+          }
+          pfScrollToErr();
+        }
+        if (!name){ pfFieldErr(document.getElementById("pf-name"), "表示名を入力してください。"); return; }
+        var idInput = document.getElementById("pf-userid");
+        var userId = (idInput.value || "").trim().replace(/^@+/, "").toLowerCase();
+        /* @ID の検証は「@ID を変更したときだけ」行う。シートを開いた時点の
+           値（pfDraft.userId）と入力欄の生値を比べ、触っていなければ検証
+           しない。既存の @ID が空欄・大文字・ハイフン・日本語等で現在の
+           正規表現に合わないアカウントでも、名前・写真など他の項目の保存が
+           @ID の状態に引きずられて失敗し続ける不具合の修正（立命館 v89 と同型）。 */
+        var initialId = (pfDraft && typeof pfDraft.userId === "string") ? pfDraft.userId : (profile.userId || "");
+        var idChanged = (idInput.value || "") !== initialId;
+        if (idChanged && userId && !/^[a-z0-9_.]{3,20}$/.test(userId)){ pfFieldErr(idInput, "ユーザー名（@ID）は、半角の英数字と「_」「.」で3〜20文字にしてください。"); return; }
+        /* 未変更なら既存の @ID をそのまま保持する（正規化で勝手に書き換えない）。
+           変更の結果が空なら「未設定」として保存を通す（下で案内を出す）。 */
+        if (!idChanged) userId = profile.userId || "";
         var prevName = profile.name;
         var prevUserId = profile.userId;
         profile.name = name;
@@ -9173,6 +9464,8 @@ window.__loadScriptOnce = function(src){
            永続化されなかった）。 */
         if (typeof __save === "function") __save();
         document.getElementById("sheet-profile").classList.remove("on");
+        /* @ID 未設定のまま保存した場合は、エラーではなく案内を出す */
+        if (!userId && typeof showSylToast === "function") showSylToast("@ID は未設定です（友だち追加に使います）");
         /* 第9弾：ログイン中は @ID・表示名の変更を Firestore の users/{uid} にも
            保存する（@ID の重複チェック付き）。重複していたらローカル側も
            元に戻して編集シートを開き直し、理由を表示する。通信エラーの
@@ -9190,6 +9483,7 @@ window.__loadScriptOnce = function(src){
               if (idInput) idInput.value = userId;
               var errTaken = document.getElementById("pf-err");
               if (errTaken) errTaken.textContent = "そのユーザー名は既に使われています";
+              pfScrollToErr();
               try { pfRenderPreview(); } catch (e) {}
             }
           }).catch(function(){ /* 通信失敗時もローカル変更は保持する */ });
@@ -9207,6 +9501,7 @@ window.__loadScriptOnce = function(src){
               if (errProf) errProf.textContent = res.reason === "toolarge"
                 ? "画像が大きすぎてサーバーに保存できませんでした。別の画像を選んでください。（この端末には保存されています）"
                 : "サーバーへの保存に失敗しました。通信環境を確認して、もう一度保存してください。（この端末には保存されています）";
+              pfScrollToErr();
             }
           }).catch(function(){ /* ブリッジ自体の失敗時も端末内の変更は保持する */ });
         }
@@ -9288,7 +9583,7 @@ window.__loadScriptOnce = function(src){
          第20弾：土曜・オンデマのトグルは fullstate に保持する（ttMaxP と同じ経路）。
          保存値が無い初回だけ、配置済み科目（土曜＝day 5／オンデマ＝period 7）が
          あれば ON を初期値にして、置いた科目が黙って消えて見える事故を防ぐ。 */
-      var TT_MAXP = 6;      /* 表示する最大の時限（4 / 5 / 6） */
+      var TT_MAXP = 5;      /* 表示する最大の時限（初期表示は 5。6限は設定または自動展開で表示） */
       var TT_SHOW_OD = true; /* オンデマンド行の表示 */
       var TT_SHOW_SAT = false; /* 土曜日の表示（第20弾。初回は復元時に配置から初期化） */
       /* Part1 A: semantic break hints only (not a display-name field — the formal
@@ -9331,6 +9626,7 @@ window.__loadScriptOnce = function(src){
         if (/^（[^）]*記載なし）$/.test(r)) return "";
         return r.split(" ")[0];
       }
+      function roomCls(r){ return cellRoom(r) === "（教室名なし）" ? "room room-none" : "room"; }
       function titleHtml(c){
         if (c.customTitle) return esc(c.customTitle);
         var segs = GRID_BREAKS[c.code];
@@ -9391,7 +9687,7 @@ window.__loadScriptOnce = function(src){
               html += '<button class="cell course'+(isCancel ? " cancelled" : "")+(isNowCell ? " nowcell" : "")+'" style="background:'+cellBg+';color:'+cellInk+'" data-course="'+c.code+'" data-day="'+c.day+'" data-period="'+c.period+'" aria-label="'+esc(dispTitle(c))+' '+DAYS[di]+p.n+'限 '+p.s+'–'+p.e+' 教室 '+esc(roomTxt)+(chg ? "（今週の変更："+chg.label+"）" : "")+'">' +
                 (chg ? '<span class="chg-badge '+(chg.type === "cancel" ? "cb-cancel" : "cb-room")+'">'+(chg.type === "cancel" ? "休" : chg.label)+'</span>' : '') +
                 '<span class="cn'+titleCls(c)+'">'+cellTitleHtml(c)+'</span>' +
-                '<span class="room" style="color:'+(isCancel ? darkInkOf(c) : pillTextOf(c))+'">'+esc(cellRoom(roomTxt))+'</span></button>';
+                (cellRoom(roomTxt) ? '<span class="'+roomCls(roomTxt)+'" style="color:'+(isCancel ? darkInkOf(c) : pillTextOf(c))+'">'+esc(cellRoom(roomTxt))+'</span>' : '')+'</button>';
             } else {
               /* 空きコマは背景と同色の枠だけのマスとして見せる（＋なし）。タップでその曜限の追加シートが開く */
               html += '<button type="button" class="cell empty" data-add-day="'+di+'" data-add-period="'+p.n+'" aria-label="'+DAYS[di]+p.n+'限は空いています。タップして授業を追加"></button>';
@@ -9406,7 +9702,7 @@ window.__loadScriptOnce = function(src){
             if (oc){
               html += '<button class="cell course" style="background:'+resBg(oc)+';color:'+resInk(oc)+'" data-course="'+oc.code+'" data-day="'+oc.day+'" data-period="'+oc.period+'" aria-label="'+esc(dispTitle(oc))+' '+DAYS[di]+' オンデマンド 教室 '+esc(oc.room)+'">' +
                 '<span class="cn'+titleCls(oc)+'">'+cellTitleHtml(oc)+'</span>' +
-                '<span class="room" style="color:'+pillTextOf(oc)+'">'+esc(cellRoom(oc.room))+'</span></button>';
+                (cellRoom(oc.room) ? '<span class="'+roomCls(oc.room)+'" style="color:'+pillTextOf(oc)+'">'+esc(cellRoom(oc.room))+'</span>' : '')+'</button>';
             } else {
               html += '<button type="button" class="cell empty" data-add-day="'+di+'" data-add-period="7" aria-label="'+DAYS[di]+' オンデマンドは空いています。タップして授業を追加"></button>';
             }
@@ -9513,7 +9809,7 @@ window.__loadScriptOnce = function(src){
         var hiddenP = [], hiddenOD = [], hiddenSat = [];
         COURSES.forEach(function(c){
           if (!isPlaced(c)) return;
-          if (c.period >= 1 && c.period <= 6 && c.period > TT_MAXP) hiddenP.push(slotText(c) + "「" + dispTitle(c) + "」");
+          if (c.period >= 1 && c.period <= 6 && c.period > TT_MAXP){ var __hp = slotText(c) + "「" + dispTitle(c) + "」"; if (hiddenP.indexOf(__hp) < 0) hiddenP.push(__hp); }
           if (c.period === 7 && !TT_SHOW_OD) hiddenOD.push(DAYS[c.day] + "曜「" + dispTitle(c) + "」");
           if (c.period >= 1 && c.period <= 6 && c.day === 5 && !TT_SHOW_SAT) hiddenSat.push(DAYS[c.day] + "曜「" + dispTitle(c) + "」");
         });
@@ -9874,10 +10170,17 @@ window.__loadScriptOnce = function(src){
       }
 
       /* ---------- next-class strip (Now/Next) ----------
-         バナーに出すのは3つだけ：①次の授業（科目名）②時間（曜限＋開始時刻）
-         ③位置情報（geo-chip）。「空きコマ」チップ・「あす」・教室番号・
-         残り時間などは出さない（教室はグリッド側で見える）。
-         授業中はその授業名と時間帯、授業がない時は科目名の位置にその旨だけ。 */
+         2026-12-20 康裕の指示で全面変更：従来の表示（科目名・時間帯・
+         「今日の授業はありません／終わりました」・geo-chip の
+         「四谷キャンパス内／キャンパス外」）は全部出さない。
+         出すのは対象授業の「限」と「教室番号」だけ（科目名は出さない）。
+         対象授業の選び方は従来どおり（授業中はその授業、それ以外は
+         次の授業。休講は対象外）。ただし表示が限＋教室だけになり曜日を
+         出さないため、対象は今日の授業に限る（明日の授業を今日のものと
+         誤認させない）。対象が無ければストリップ自体を隠す。
+         教室はグリッドのセルと同じ解決（今週の教室変更を反映し、
+         （教室名なし）・空欄なら限だけ出す）。geo-chip はバーから撤去
+         （renderGeoChip は要素なしで無動作になる。判定・記録は不変）。 */
       function findNext(fromDay, fromMins){
         for (var off = 0; off < 6; off++){
           var di = (fromDay + off) % 6;
@@ -9912,42 +10215,46 @@ window.__loadScriptOnce = function(src){
       function renderNextStrip(){
         var main = document.getElementById("ns-main"), time = document.getElementById("ns-time");
         if (!main || !time) return;
-        var d = new Date(); var mins = d.getHours() * 60 + d.getMinutes();
-        function setStrip(subject, timeText){
-          main.textContent = subject;
-          main.title = subject;
-          time.textContent = timeText || "";
-          time.title = time.textContent;
-          time.style.display = timeText ? "" : "none";
-          if (subject && main.parentElement) main.parentElement.style.display = "";
-        }
-        if (TODAY_IDX < 0){
-          setStrip("今日の授業はありません", "");
+        var strip = main.parentElement;
+        function hideStrip(){
+          main.textContent = ""; main.title = ""; main.style.flex = "";
+          time.textContent = ""; time.title = ""; time.style.display = "none";
+          if (strip) strip.style.display = "none";
           setNsTarget(null);
-          return;
         }
+        function showStrip(c, period){
+          /* 教室はグリッドのセルと同じ解決：今週の教室変更を反映し
+             cellRoom で正規化する。（教室名なし）と空欄は教室なし扱いで
+             限だけ出す。科目名はツールチップにも入れない */
+          var chg = effChange(c.code, dateStrForWeekday(TODAY_IDX, 0));
+          var room = cellRoom((chg && chg.type === "room") ? chg.newRoom : c.room);
+          if (room === "（教室名なし）") room = "";
+          main.textContent = period + "限";
+          main.title = "";
+          /* 限と教室は並べて出す（例「3限 1-401」）。ns-main の flex 伸長を
+             止めて、教室を右端へ押しやらない */
+          main.style.flex = "0 0 auto";
+          time.textContent = room;
+          time.title = "";
+          time.style.display = room ? "" : "none";
+          if (strip) strip.style.display = "";
+          setNsTarget(c);
+        }
+        if (TODAY_IDX < 0){ hideStrip(); return; }
+        var d = new Date(); var mins = d.getHours() * 60 + d.getMinutes();
         var nowP = periodNow();
         if (nowP !== null){
           var c0 = courseAt(TODAY_IDX, nowP);
-          var p0 = PERIODS[nowP - 1];
           if (c0){
             var chg0 = effChange(c0.code, dateStrForWeekday(TODAY_IDX, 0));
-            setStrip(cellNameTrim(dispTitle(c0)) + (chg0 && chg0.type === "cancel" ? "（休講）" : ""), DAYS[TODAY_IDX] + nowP + "限 " + p0.s + "–" + p0.e);
-            setNsTarget(c0);
-            return;
+            /* 休講の回は対象にしない（findNext 側の扱いに合わせる） */
+            if (!(chg0 && chg0.type === "cancel")){ showStrip(c0, nowP); return; }
           }
         }
         var nx = findNext(TODAY_IDX, mins);
-        if (!nx){
-          var anyToday = false;
-          for (var pi = 1; pi <= TT_MAXP; pi++){ if (courseAt(TODAY_IDX, pi)){ anyToday = true; break; } }
-          if (!anyToday){ for (var oi = 0; oi < COURSES.length; oi++){ var oc = COURSES[oi]; if (oc && oc.period === 7 && oc.day === TODAY_IDX && oc.term === TT_TERM && coursePlaced(oc.code)){ anyToday = true; break; } } }
-          if (anyToday) setStrip("今日の授業は終わりました", ""); else { setStrip("", ""); if (main.parentElement) main.parentElement.style.display = "none"; }
-          setNsTarget(null);
-          return;
-        }
-        setStrip(cellNameTrim(dispTitle(nx.c)), DAYS[nx.c.day] + nx.c.period + "限 " + nx.p.s);
-        setNsTarget(nx.c);
+        /* 曜日を出さない表示のため、対象は今日の授業だけにする */
+        if (nx && nx.off === 0){ showStrip(nx.c, nx.c.period); return; }
+        hideStrip();
       }
 
       /* ---------- 時間割ダッシュボード：今週の変更＋近い締切 ----------
@@ -10223,9 +10530,11 @@ window.__loadScriptOnce = function(src){
       function openCourseFull(code, day, period){
         var c = null;
         if (day != null && period != null){
-          COURSES.forEach(function(x){ if (!c && x.code === code && x.day === day && x.period === period) c = x; });
+          COURSES.forEach(function(x){ if (!c && x.code === code && x.day === day && x.period === period && x.term === TT_TERM) c = x; });
+          if (!c) COURSES.forEach(function(x){ if (!c && x.code === code && x.day === day && x.period === period) c = x; });
         }
-        if (!c && lastEntry[code]) c = lastEntry[code];
+        /* 通年科目は学期を切り替えたら、その学期のレコードを開く（前回の学期の詳細を持ち越さない） */
+        if (!c && lastEntry[code] && !(annualOf(lastEntry[code]) && TT_TERM && lastEntry[code].term !== TT_TERM)) c = lastEntry[code];
         if (!c){
           COURSES.forEach(function(x){ if (!c && x.code === code && isPlaced(x) && x.term === TT_TERM) c = x; });
         }
@@ -10329,16 +10638,26 @@ function __splitGrading(rows){
         }).join("") + '</div><ul class="grade-legend">' + gradList.map(function(x){
           var g = x.g; var seg = SEGCOLORS[x.i%SEGCOLORS.length]; var gv = (g[2] === "" || g[2] == null) ? 0 : g[2];
           var gn = (g[1] && g[1] !== "\uFF08なし\uFF09" && g[1] !== "なし") ? g[1] : "";
-          return '<li><span class="dot" style="background:'+seg+'"></span><span>'+esc(g[0])+(gn?'<span class="gn">'+esc(gn)+'</span>':"")+'</span><span class="pc" style="color:'+seg+'">'+gv+'%</span></li>';
+          return '<li><span class="dot" style="background:'+seg+'"></span><span>'+esc(g[0])+(gn?'<span class="gn">'+esc(gn)+'</span>':"")+'</span><span class="pc">'+gv+'%</span></li>';
         }).join("") + '</ul>' : '';
         if (!sessState[code]) sessState[code] = {};
         var SESS_LABEL = { a:"出席", l:"遅刻", x:"欠席", c:"休講" };
         var planHtml = (function(){
           var items = planItems(c);
+          /* 通年: この学期の回だけを出す（春＝第1〜14回／秋＝第15〜28回）。
+             回の通し番号は変えないので、出欠のキーも従来のまま。 */
+          var __pr = annualRange(c);
+          if (__pr){
+            var __o = -1;
+            items = items.filter(function(x){
+              if (x.kind === "s"){ __o++; return __o >= __pr.from && __o < __pr.to; }
+              return __o + 1 >= __pr.from && __o + 1 < __pr.to;
+            });
+          }
           var sessTotal = items.filter(function(x){ return x.kind === "s"; }).length;
           var slotsN = offeringSlots(c).length;
           var wkNow = curWeekFor(c.term);
-          var ord = -1; var curPart = null;
+          var ord = (__pr ? __pr.from : 0) - 1; var curPart = null;
           /* 今週の回の判定（2026-12-07）：週番号＝回数とは決め打ちせず、学期開始日・
              その授業の曜日・全学休講日（NO_CLASS_DATES）と冬季休業を除いて、実際に
              開催される回／週を数える（meetingDate / isClassDay が出席モデルと同じ模型）。
@@ -10364,7 +10683,8 @@ function __splitGrading(rows){
               if (__has){ __meetWeeks++; if (__w === wkNow) __themeMi = __meetWeeks - 1; }
             }
           }
-          function __weekCur(mi){
+          function __weekCur(mi0){
+            var mi = mi0 - (__pr ? __pr.from : 0);   /* 学期内の序数。通年以外は従来と同一 */
             if (!__wkSlots.length || !__wkBase) return false;
             if (__themeMi >= 0 || (__wkSlots.length >= 2 && sessTotal > 0 && sessTotal <= 16)) return mi === __themeMi;
             /* (bv) 計画の項目数が実際の開催回数より少ない複数曜限科目（例：週3コマで計画28項目）では、
@@ -10390,7 +10710,7 @@ function __splitGrading(rows){
             var sv = sessState[code][mi] || "";
             var auto = (!sv && geoEnabled && geoPerCourse[code] !== false) ? autoRecordFor(code, mi) : null;
             if (auto){
-              return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は四谷キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'<span class="auto-badge">四谷で自動</span></span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":auto.kind==="l"?"al":"ax")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
+              return extra.concat(['<li class="sess has-auto'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回は四谷キャンパスにいた記録から自動で「'+SESS_LABEL[auto.kind]+'」と記録されています（タップで本人記録に直せます）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip s'+(auto.kind==="a"?"aa":auto.kind==="l"?"al":"ax")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+GEO_AUTO_LABEL[auto.kind]+'</span></li>']);
             }
             return extra.concat(['<li class="sess'+(cur?' cur':"")+'" data-sess="'+mi+'" role="button" tabindex="0" aria-label="第'+it.kai+'回の出欠を記録（タップで 出席→遅刻→欠席→休講→未記録）"><span class="wn">'+it.kai+'</span><span>'+esc(topic)+'</span>'+(cur?'<span class="thisweek">今週</span>':"")+'<span class="sess-chip '+(sv?("s"+sv):"")+'" data-chip="'+mi+'"'+(cur?' style="margin-left:6px"':"")+'>'+(sv?SESS_LABEL[sv]:"未記録")+'</span></li>']);
           }).reduce(function(a,b){ return a.concat(b); }, []).join("");
@@ -10454,7 +10774,7 @@ function __splitGrading(rows){
           '</div>' +
           '<ul class="mini-rows">' +
             '<li><span class="k">担当教員</span><span class="v">'+esc(c.teacher)+'</span></li>' +
-            '<li><span class="k">年度 / 学期</span><span class="v">2026 / '+(c.term === "spring" ? "春学期" : "秋学期")+'</span></li>' +
+             '<li><span class="k">年度 / 学期</span><span class="v">2026 / '+(annualOf(c) ? "通年（"+(c.term === "spring" ? "春学期" : "秋学期")+"）" : (c.term === "spring" ? "春学期" : "秋学期"))+'</span></li>' +
             '<li><span class="k">登録コード</span><span class="v">'+esc(c.code)+'</span></li>' +
             (c.lottery ? '<li><span class="k">種別</span><span class="v">抽選科目</span></li>' : '') +
             (isOnDemandRec(c) ? '<li><span class="k">実施方法</span><span class="v">オンデマンド授業（曜日・時限なし）</span></li>' : '') +
@@ -10462,8 +10782,8 @@ function __splitGrading(rows){
           courseSchedHTML(c) +
           '<div class="panel"><div class="ph">成績評価</div>'+gradHtml+'</div>' +
           '<div class="panel"><div class="ph">授業計画 <span class="weekpill">'+curWeekFor(c.term)+'週目</span></div>'+planHtml+
-            (geoAutos.some(function(d){ return d.code===code && geoEnabled && geoPerCourse[code] !== false; }) ? '<p class="src-note" style="margin-top:10px;line-height:1.75"><b>四谷で自動</b>＝四谷キャンパスにいた記録で埋まった回<br>違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
-            '<p class="src-note" style="margin-top:8px">この授業は全'+sessionItems(c).length+'回です' + (function(){ var pi = planItems(c); var np = 0, nn = 0; pi.forEach(function(x){ if (x.kind === "p") np++; if (x.kind === "n") nn++; }); var t = ""; if (np) t += "。部の概要" + np + "件"; if (nn) t += (np ? "と" : "。") + "備考" + nn + "件"; if (t) t += "は授業回数に含めていません"; return t; })() + '。進行は休講・補講で前後します。各回をタップすると、その回だけの出欠を記録できます。</p>' + (planConf(c) === 'unresolved' ? '<p class="src-note" style="margin-top:8px">この科目はシラバスの記載形式のため、授業内容と開催回の対応が確定していません。出欠は開催順に記録されます。</p>' : '') + '</div>' +
+            (geoAutos.some(function(d){ return d.code===code && geoEnabled && geoPerCourse[code] !== false; }) ? '<p class="src-note" style="margin-top:10px;line-height:1.75">違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
+            '<p class="src-note" style="margin-top:8px">'+(function(){ var __a = annualOf(c), __r3 = annualRange(c); return __a ? 'この授業は通年で全'+__a.total+'回です（'+(c.term === "spring" ? "春学期" : "秋学期")+'は第'+(__r3.from+1)+'〜'+__r3.to+'回）' : 'この授業は全'+sessionItems(c).length+'回です'; })() + (function(){ var pi = planItems(c); var np = 0, nn = 0; pi.forEach(function(x){ if (x.kind === "p") np++; if (x.kind === "n") nn++; }); var t = ""; if (np) t += "。部の概要" + np + "件"; if (nn) t += (np ? "と" : "。") + "備考" + nn + "件"; if (t) t += "は授業回数に含めていません"; return t; })() + '。進行は休講・補講で前後します。各回をタップすると、その回だけの出欠を記録できます。</p>' + (planConf(c) === 'unresolved' ? '<p class="src-note" style="margin-top:8px">この科目はシラバスの記載形式のため、授業内容と開催回の対応が確定していません。出欠は開催順に記録されます。</p>' : '') + '</div>' +
           (function(){
             var nf = {};
             (function(){
@@ -10659,7 +10979,8 @@ function __splitGrading(rows){
           var code2 = curCourse.code;
           var m = sessState[code2] || {};
           var fillable = 0;
-          for (var i = 0; i < meetingsTotal(curCourse); i++){
+          var __pb = sessBounds(curCourse, meetingsTotal(curCourse));
+          for (var i = __pb.from; i < (annualOf(curCourse) ? __pb.to : meetingsTotal(curCourse)); i++){
             if (!m[i] && !isAutoSess(code2, i)) fillable++;
           }
           document.querySelectorAll("#course-body [data-att]").forEach(function(b){
@@ -10949,16 +11270,18 @@ function __splitGrading(rows){
       var SEM_LABEL = { a:"出席", l:"遅刻", x:"欠席", c:"休講" };
       var semSel = null; /* {code, idx} 選択中の回 */
       function semSessions(code){
-        var c = byCode(code); if (!c) return [];
+        var c = courseForSess(code); if (!c) return [];
         var m = sessState[code] || {};
         var total = meetingsTotal(c);
         var si = sessionItems(c);
         var conf = planConf(c);
         var slots = offeringSlots(c);
         var out = [];
-        for (var mi = 0; mi < total; mi++){
+        var __sb = sessBounds(c, total);
+        var __wks2 = annualOf(c) ? annualWeekDates(c) : null;
+        for (var mi = __sb.from; mi < (annualOf(c) ? __sb.to : total); mi++){
           var mapped = (conf === "rule" && si[mi]) ? si[mi] : null;
-          var dt = slots.length ? meetingDate(c, mi) : null;
+          var dt = __wks2 ? ((__wks2[mi - __sb.from] || [])[0] || null) : (slots.length ? meetingDate(c, mi) : null);
           var dateLbl = dt ? ((dt.getMonth() + 1) + "/" + dt.getDate() + "（" + "日月火水木金土"[dt.getDay()] + "）") : "";
           var topic = mapped ? mapped.topic : (dateLbl || ("第" + (mi + 1) + "回"));
           var nLbl = mapped ? mapped.kai : (mi + 1);
@@ -10983,7 +11306,7 @@ function __splitGrading(rows){
       function attLimitOf(code, total){ var m = attLimitMap(); var v = m[code]; if (typeof v === "number" && isFinite(v)){ v = Math.floor(v); if (v < 0) v = 0; if (v > total) v = total; return v; } return 0; }
       function attLimitSet(code, v){ var m = attLimitMap(); if (v === null) delete m[code]; else m[code] = v; try { localStorage.setItem("mikata-att-limit-v1", JSON.stringify(m)); } catch(e){} /* 第43弾：スナップショット（attLim）経由でアカウント同期にも載せる */ try { if (typeof __save === "function") __save(); } catch(e){} }
       function renderSem(code){
-        var c = byCode(code); if (!c) return;
+        var c = courseForSess(code); if (!c) return;
         var body = document.getElementById("sem-body"); if (!body) return;
         var list = semSessions(code);
         var cnt = { a:0, l:0, x:0, c:0, rest:0 };
@@ -10994,7 +11317,7 @@ function __splitGrading(rows){
         var remain = Math.max(0, limit - cnt.x);
         var p = PERIODS[c.period-1] || { s:"", e:"" };
         var html = '<div class="course-hero" style="background:'+resBg(c)+';color:'+resInk(c)+'"><div class="en">'+esc(c.en)+'</div><h2>'+esc(dispTitle(c))+(window.__catChip?window.__catChip(c):'')+'</h2>' +
-          '<p style="margin:8px 0 0;font-size:12.5px;opacity:.92">'+(c.period===7 ? DAYS[c.day]+' オンデマンド' : (c.day < 0 || c.period < 1) ? '曜日時限未定' : DAYS[c.day]+c.period+'限（'+p.s+'–'+p.e+'）')+'・'+esc(c.room)+' ・ 全'+total+'回</p></div>';
+          '<p style="margin:8px 0 0;font-size:12.5px;opacity:.92">'+(c.period===7 ? DAYS[c.day]+' オンデマンド' : (c.day < 0 || c.period < 1) ? '曜日時限未定' : DAYS[c.day]+c.period+'限（'+p.s+'–'+p.e+'）') +'・'+esc(c.room)+' ・ '+(annualOf(c) ? '通年全'+annualOf(c).total+'回（この学期は'+total+'回）' : '全'+total+'回')+'</p></div>';
         html += '<p style="font-size:13px;line-height:1.7;margin:0 0 12px">位置情報から出欠を自動で記録しています。違っている回は、タップして上書きできます。</p>';
         if (planConf(c) === 'unresolved') html += '<p style="font-size:12.5px;line-height:1.7;margin:0 0 12px">この科目はシラバスの記載形式のため、授業内容と開催回の対応が確定していません。出欠は開催日ごとに記録されます。</p>';
         html += '<div class="sem-sum">' +
@@ -11734,8 +12057,9 @@ function __splitGrading(rows){
 
       /* ---------- calendar ---------- */
       var CAL_MONTHS = [ {y:2026,m:3}, {y:2026,m:4}, {y:2026,m:5}, {y:2026,m:6}, {y:2026,m:7}, {y:2026,m:8}, {y:2026,m:9}, {y:2026,m:10}, {y:2026,m:11}, {y:2027,m:0}, {y:2027,m:1}, {y:2027,m:2} ];
-      var calIdx = 7, calSel = "2026-11-17";
+      var calIdx = (function(){ var t = new Date(); for (var i=0;i<CAL_MONTHS.length;i++){ if (CAL_MONTHS[i].y===t.getFullYear() && CAL_MONTHS[i].m===t.getMonth()) return i; } return (t.getFullYear()*12+t.getMonth()) < (CAL_MONTHS[0].y*12+CAL_MONTHS[0].m) ? 0 : CAL_MONTHS.length-1; })(), calSel = null;
       function dstr(y,m,d){ return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"); }
+      function calTodayStr(){ var t = new Date(); return dstr(t.getFullYear(), t.getMonth(), t.getDate()); }
       /* 2026年度の分類は公式「2026年度学年暦・学事日程（学部・大学院）」と
          履修要覧2026〔ガイド・資料編〕のカレンダーで照合済み（2026-12-01 トリプルチェック）。
          補講日は春4日＋秋4日の計8日。祝日のうち授業実施日は 4/29・7/20・10/12・11/23 のみ。 */
@@ -11789,6 +12113,8 @@ function __splitGrading(rows){
         return ["off","授業期間外"];
       }
       function renderCal(){
+        var todayDs = calTodayStr();
+        if (!calSel) calSel = todayDs;
         var cm = CAL_MONTHS[calIdx];
         document.getElementById("cal-title").textContent = cm.y+"年 "+(cm.m+1)+"月";
         document.getElementById("cal-prev").style.visibility = calIdx===0 ? "hidden" : "visible";
@@ -11807,7 +12133,7 @@ function __splitGrading(rows){
           var ds = dstr(y,m,dayNum);
           var dow = new Date(y,m,dayNum).getDay();
           var cl = classify(ds,dow)[0];
-          cells.push('<button class="d c-'+cl.split(" ")[0]+(cl.indexOf("makeup")>=0?" c-makeup":"")+(dim?" dim":"")+(ds==="2026-11-17"?" today":"")+(ds===calSel?" sel":"")+'" data-ds="'+ds+'">'+dayNum+'</button>');
+          cells.push('<button class="d c-'+cl.split(" ")[0]+(cl.indexOf("makeup")>=0?" c-makeup":"")+(dim?" dim":"")+(ds===todayDs?" today":"")+(ds===calSel?" sel":"")+'" data-ds="'+ds+'">'+dayNum+'</button>');
           if (i>=startDow+daysIn+6) break;
         }
         document.getElementById("cal-grid").innerHTML = html + cells.join("");
@@ -11818,7 +12144,7 @@ function __splitGrading(rows){
             var dow = new Date(parts[0], parts[1]-1, parts[2]).getDay();
             var info = classify(calSel, dow);
             var calDetail = document.getElementById("cal-detail");
-            calDetail.innerHTML = "<b>"+parts[0]+"年"+parts[1]+"月"+parts[2]+"日（"+"日月火水木金土"[dow]+"）</b> ― "+info[1]+(calSel==="2026-11-17"?"（今日・シナリオ日）":"");
+            calDetail.innerHTML = "<b>"+parts[0]+"年"+parts[1]+"月"+parts[2]+"日（"+"日月火水木金土"[dow]+"）</b> ― "+info[1]+(calSel===calTodayStr()?"（今日）":"");
             calDetail.style.display = "block";
             renderCal();
           });
@@ -12059,6 +12385,10 @@ function __splitGrading(rows){
            同じ部品で内訳を描き、見出し右上の丸いシェブロンで開閉できる（状態は独立）。 */
         var bar = document.getElementById("tt-credits-bar");
         if (bar){
+          /* round70: 内訳の開閉に合わせて .tt-fill の固定高を解除/復帰する
+             （CSS の .cb-open ルールと対。理由は ttfill-fix 内の注記参照） */
+          var fill = bar.parentElement;
+          if (fill && fill.classList) fill.classList.toggle("cb-open", !!termBarOpen);
           var total = curCreditsTotal();
           bar.innerHTML = '<button type="button" class="cb-head" id="tt-credits-toggle" aria-expanded="'+(termBarOpen ? "true" : "false")+'" aria-controls="tt-credits-detail">' +
             '<span class="cb-label"><b>今学期の合計単位数</b></span>' +
@@ -12175,7 +12505,7 @@ function __splitGrading(rows){
               html += '<button type="button" class="cell course'+(on ? " rev-on" : "")+'" style="background:'+resBg(shim)+';color:'+resInk(shim)+'" data-rev="'+c.code+'" aria-pressed="'+(on ? "true" : "false")+'" aria-label="'+esc(dispTitle(c))+' '+DAYS[di]+p.n+'限 '+p.s+'–'+p.e+' 教室 '+esc(c.room)+(on ? "。単位は取得済み。タップで取り消し" : "。タップで単位を取れたことにする")+'">' +
                 (on ? '<span class="rev-check" aria-hidden="true">✓</span>' : '') +
                 '<span class="cn'+titleCls(shim)+'">'+titleHtml(shim)+'</span>' +
-                '<span class="room" style="color:'+pillTextOf(shim)+'">'+esc(c.room.split(" ")[0])+'</span></button>';
+                (cellRoom(c.room) ? '<span class="'+roomCls(c.room)+'" style="color:'+pillTextOf(shim)+'">'+esc(cellRoom(c.room))+'</span>' : '')+'</button>';
             } else {
               html += '<div class="cell empty" aria-hidden="true"></div>';
             }
@@ -12350,30 +12680,33 @@ function __splitGrading(rows){
          counters, the plan rows and 画面B can never disagree. Sessions with a 
          auto record are never filled or returned: a manual record stays absolute. */
       function attFillable(code){
-        var c = byCode(code); if (!c) return 0;
+        var c = courseForSess(code); if (!c) return 0;
         var m = sessState[code] || {}; var n = 0;
-        for (var i = 0; i < meetingsTotal(c); i++){ if (!m[i] && !isAutoSess(code, i)) n++; }
+        var __b1 = sessBounds(c, meetingsTotal(c));
+        for (var i = __b1.from; i < (annualOf(c) ? __b1.to : meetingsTotal(c)); i++){ if (!m[i] && !isAutoSess(code, i)) n++; }
         return n;
       }
       function attFillOne(code, kind){
-        var c = byCode(code); if (!c) return false;
+        var c = courseForSess(code); if (!c) return false;
         if (!sessState[code]) sessState[code] = {};
         var m = sessState[code];
-        for (var i = 0; i < meetingsTotal(c); i++){
+        var __b2 = sessBounds(c, meetingsTotal(c));
+        for (var i = __b2.from; i < (annualOf(c) ? __b2.to : meetingsTotal(c)); i++){
           if (!m[i] && !isAutoSess(code, i)){ m[i] = kind; touchSess(code, i); attState[code] = sessCounts(code); return true; }
         }
         return false; /* 未記録が尽きたら増えない（上限ガード） */
       }
       function attReturnOne(code, kind){
-        var c = byCode(code); if (!c) return false;
+        var c = courseForSess(code); if (!c) return false;
         var m = sessState[code] || {};
-        for (var j = meetingsTotal(c) - 1; j >= 0; j--){
+        var __b3 = sessBounds(c, meetingsTotal(c));
+        for (var j = (annualOf(c) ? __b3.to : meetingsTotal(c)) - 1; j >= __b3.from; j--){
           if (m[j] === kind){ delete m[j]; touchSess(code, j); attState[code] = sessCounts(code); return true; }
         }
         return false;
       }
       function attSetCount(code, kind, target){
-        var c = byCode(code); if (!c) return sessCounts(code)[kind] || 0;
+        var c = courseForSess(code); if (!c) return sessCounts(code)[kind] || 0;
         var cur = sessCounts(code)[kind];
         var max = cur + attFillable(code);
         target = Math.max(0, Math.min(max, Math.floor(target) || 0));
@@ -13131,7 +13464,7 @@ function __splitGrading(rows){
             html += '<button type="button" class="tl-ev course" data-tl-course="' + c.code + '" data-tl-day="' + c.day + '" data-tl-period="' + c.period + '" style="' + pos + "background:" + bg + ";color:" + ink + '" aria-label="' + esc(dispTitle(c)) + " " + time + " 教室 " + esc(ev.room) + (ev.cancelled ? "（休講）" : ev.roomChanged ? "（教室変更）" : "") + clipAria + '">' +
               '<span class="tl-ev-t">' + time + "</span>" +
               '<span class="tl-ev-name">' + esc(dispTitle(c)) + "</span>" +
-              '<span class="tl-ev-sub">' + esc(ev.room.split(" ")[0]) + "</span>" +
+              (cellRoom(ev.room) ? '<span class="tl-ev-sub">' + esc(cellRoom(ev.room)) + "</span>" : "") +
               clipNote +
               (ev.cancelled ? '<span class="tl-ev-tag cancel">休講</span>' : ev.roomChanged ? '<span class="tl-ev-tag room">教室変更</span>' : "") + "</button>";
           } else if (ev.allday) {
@@ -13600,7 +13933,7 @@ function __splitGrading(rows){
               html += '<div class="cell course' + (isCancel ? " cancelled" : "") + '" style="background:' + (isCancel ? "#E9E3DB" : resBg(shim)) + ";color:" + (isCancel ? darkInkOf(shim) : resInk(shim)) + '" aria-label="' + esc(t.name || "") + " " + DAYS[di] + p.n + "限 " + p.s + "–" + p.e + " 教室 " + esc(roomTxt) + (o ? (isCancel ? "（今日は休講）" : "（今日は教室変更）") : "") + '">' +
                 (o ? '<span class="chg-badge ' + (isCancel ? "cb-cancel" : "cb-room") + '">' + (isCancel ? "休" : "教室変更") + "</span>" : "") +
                 '<span class="cn' + titleCls(shim) + '">' + cellTitleHtml(shim) + "</span>" +
-                '<span class="room" style="color:' + (isCancel ? darkInkOf(shim) : pillTextOf(shim)) + '">' + esc(cellRoom(roomTxt)) + "</span></div>";
+                (cellRoom(roomTxt) ? '<span class="' + roomCls(roomTxt) + '" style="color:' + (isCancel ? darkInkOf(shim) : pillTextOf(shim)) + '">' + esc(cellRoom(roomTxt)) + "</span>" : "") + "</div>";
             } else {
               html += '<div class="cell empty"></div>';
             }
@@ -15967,7 +16300,7 @@ function __splitGrading(rows){
           if (!cur) return;
           var start = icalParseDT(cur.dtstart);
           if (start !== null && cur.uid){
-            events.push({ uid: cur.uid, title: icalUnescapeText(cur.summary || "").trim() || "（無題の課題）", start: start, rrule: cur.rrule ? icalParseRRule(cur.rrule) : null, text: [cur.summary || "", cur.desc || "", cur.cats || ""].join("\n") });
+            events.push({ uid: cur.uid, title: icalUnescapeText(cur.summary || "").trim() || "（無題の課題）", start: start, rrule: cur.rrule ? icalParseRRule(cur.rrule) : null, cats: cur.cats || "", text: [cur.summary || "", cur.desc || "", cur.cats || ""].join("\n") });
           }
           cur = null;
         }
@@ -16003,6 +16336,20 @@ function __splitGrading(rows){
         } catch (e) {}
         return best;
       }
+      /* Moodle の出欠セッションは課題ではないので取り込まない。タイトルが
+         「出欠」そのもの、または区切り付きで先頭/末尾に「出欠」が来るもの、
+         および CATEGORIES に attendance を持つものを対象にする（レポートや
+         小テスト等の本物の締切は落とさない）。icalApplyEvents は ical 由来の
+         課題を毎回作り直すため、既に取り込まれている出欠項目も次の更新で
+         消える。手動の課題（src !== "ical"）には一切触れない。 */
+      function icalIsAttendance(ev){
+        var t = String(ev.title || "").trim();
+        if (t === "出欠") return true;
+        if (/^出欠[\s:：・\-ー―]/.test(t) || /[\s:：・\-ー―]出欠$/.test(t)) return true;
+        var cats = String(ev.cats || "").split(",");
+        for (var i = 0; i < cats.length; i++){ if (cats[i].trim().toLowerCase() === "attendance") return true; }
+        return false;
+      }
       function icalApplyEvents(events){
         var now = Date.now();
         var fromMs = now - 45 * 86400000, toMs = now + 240 * 86400000;
@@ -16010,6 +16357,7 @@ function __splitGrading(rows){
         tasks.forEach(function(t){ if (t.src === "ical" && t.feedUid) prev[t.feedUid] = t; });
         var seen = {}, fresh = [];
         events.forEach(function(ev){
+          if (icalIsAttendance(ev)) return;
           icalExpand(ev, fromMs, toMs).forEach(function(ms){
             var key = ev.rrule ? ev.uid + "@" + ms : ev.uid;
             if (seen[key]) return;
@@ -17031,7 +17379,12 @@ function __splitGrading(rows){
         var tab = crevYearTab[k] || "all";
         if (tab !== "all" && years.indexOf(tab) < 0) tab = "all";
         var list = (tab === "all") ? all.slice() : all.filter(function(r){ return r.year === tab; });
-        var h = '<div class="acard crv-sec" id="creview-sec"><h3>学生レビュー <span class="crv-count">' + list.length + '件</span></h3>';
+        /* 聞き取りは実レビューの件数・平均・ヒストグラムに数えず、上に1枚だけ置く。
+           #creview-sec の内側に入れるのは、rerenderCreviewSection が先頭要素で
+           置き換えるため（外に出すと再描画で欄ごと消える）。 */
+        var h = '<div class="acard crv-sec" id="creview-sec">' +
+          (window.__hearingCardHTML ? window.__hearingCardHTML(window.__hearingForCode(c.code)) : '') +
+          '<h3>学生レビュー <span class="crv-count">' + list.length + '件</span></h3>';
         if (crevFbReady() && !crevMyUid()) h += '<p class="crv-note">他の学生のレビューを見る・投稿するにはログインが必要です（マイページからGoogleでログイン）。</p>';
         if (crevThanksKey === k) h += '<div class="crv-thanks"><b>投稿ありがとう！</b><p>この科目で ' + all.length + '件目のレビューです。3件以上たまると、履修登録の候補に★が表示されます。</p></div>';
         if (years.length > 1){
@@ -17131,6 +17484,12 @@ function __splitGrading(rows){
         var sec = document.getElementById("creview-sec");
         if (!sec) return;
         crevShownCourse = c;
+        /* 背景ロードがまだなら今読みに行き、届いたらこの科目のまま描き直す */
+        if (window.__loadHearingReviews && !window.__hearingReviewsReady()){
+          window.__loadHearingReviews(function(){
+            if (crevShownCourse === c && document.getElementById("creview-sec")) rerenderCreviewSection(c);
+          });
+        }
         crevRequestRemote(c);
         var k = crevKey(c.code, c.teacher);
         sec.querySelectorAll("[data-cryear]").forEach(function(b){
@@ -19440,7 +19799,16 @@ function __splitGrading(rows){
             localStorage.setItem("mikata-av-mig1", "1");
           }
         } catch (e) {}
-        try { if (typeof d.ttMaxP === "number") TT_MAXP = d.ttMaxP; } catch (e) {}
+        try {
+          /* 2026-12-20「最初は1〜5限」: 保存値5だけを明示的な選択として採用。
+             保存値6は旧デフォルトのため採用せず再導出する：6限の配置済み科目が
+             あれば6、なければ5。保存値が無い・6以外の場合も同じ再導出。
+             （アプリは保存のたびに ttMaxP を書くため既存ユーザーのほぼ全員に
+             6 が保存されており、そのまま活かすと既存ユーザーには何も変わらない。
+             明示的に6を選んだユーザーも一度だけ5に戻るが、設定で1タップで戻せる。） */
+          if (typeof d.ttMaxP === "number" && d.ttMaxP === 5) TT_MAXP = 5;
+          else TT_MAXP = COURSES.some(function(c){ return isPlaced(c) && c.period === 6; }) ? 6 : 5;
+        } catch (e) {}
         try {
           /* 第20弾：土曜・オンデマ行トグルの復元。保存値があればそれに従う。
              無い（この版の初回）場合は、ここまでに復元済みの配置から初期値を
@@ -22842,6 +23210,12 @@ window.__catChip = function(c){
 #view-tt .tt-fill .next-strip, #view-tt .tt-fill .tt-dash,
 #view-tt .tt-fill .credits-bar{ flex:0 0 auto; }
 #view-tt .tt-fill .tt{ flex:1 1 auto; height:auto; min-height:0; }
+/* round70 (2026-12-20): 単位内訳を開いた時だけラッパーを内容に合わせて
+   伸ばせるようにする。固定高のままだと、開いた内訳の高さぶんグリッドが
+   flex で潰され、セル内容がグリッド枠をはみ出して内訳リストに重なる
+   （康裕実機報告 2026-12-20）。閉じている間は従来どおり固定高で
+   1画面フィットを維持する。 */
+#view-tt .tt-fill.cb-open{ height:auto; min-height:calc(100% + 110px); }
 </style>
 <style id="attmodel-fix">
       #sheet-course .plan li.plan-note{ color:var(--app-sub); cursor:default; }
