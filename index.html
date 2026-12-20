@@ -17186,6 +17186,13 @@ function __splitGrading(rows){
             if (remote[j].uid === myUid && remote[j].year === year) return remote[j];
           }
         }
+        /* 「自分のレビュー」一覧用に読み込んだ分も探す。これが無いと、
+           他端末で投稿したレビューの編集を開いても既存の内容が読み込まれず、
+           空の新規フォームになってしまう。 */
+        for (var m2 = 0; m2 < crevRemoteMine.length; m2++){
+          var rr = crevRemoteMine[m2];
+          if (crevKey(rr.code, rr.teacher) === k && rr.year === year) return rr;
+        }
         return null;
       }
       function crevAvg(list, key){
@@ -19550,6 +19557,16 @@ function __splitGrading(rows){
           body.innerHTML = '<div class="acard"><p class="crv-empty">まだレビューを書いていません。授業詳細の「授業レビュー」から書けます。</p></div>';
           return;
         }
+        /* 起動直後は COURSES が時間割の科目だけで、カタログ（全科目）は
+           まだ読み込まれていない。時間割に入っていない科目のレビューは
+           科目名も編集先も引けないので、カタログを読みに行き、届いたら
+           この一覧を描き直す（読み込み済みの間は繰り返さない）。 */
+        if (!window.__lightMerged && typeof __ensureLight === "function" && mineAll.some(function(r){ return !((typeof byCode === "function") && byCode(r.code)); })){
+          __ensureLight().then(function(){
+            var sh = document.getElementById("sheet-creview-mine");
+            if (sh && sh.classList.contains("on")) renderCrevMine();
+          }).catch(function(){});
+        }
         var h = '<div class="acard"><h3>自分のレビュー（' + mineAll.length + '件）</h3><p class="crv-note" style="margin:0 0 10px">名前は出ません（学部・学年・学期だけ表示）。後から直せます。</p>';
         mineAll.slice().sort(function(a, b){ return b.ts - a.ts; }).forEach(function(r){
           var c = (typeof byCode === "function") ? byCode(r.code) : null;
@@ -19565,10 +19582,24 @@ function __splitGrading(rows){
             var r = null;
             crevMineAll().forEach(function(x){ if (x.id === id) r = x; });
             if (!r) return;
-            var c = (typeof byCode === "function") ? byCode(r.code) : null;
-            if (!c) return;
-            document.getElementById("sheet-creview-mine").classList.remove("on");
-            openCreview(c, "form");
+            var open = function(){
+              var c = (typeof byCode === "function") ? byCode(r.code) : null;
+              if (!c){
+                /* カタログに無い科目（科目データから消えた科目など）でも
+                   編集だけは開けるよう、レビュー自身の情報から最小の
+                   科目レコードを作る */
+                c = { code: r.code, teacher: r.teacher || "", title: r.code, term: (r.term === "秋学期" ? "autumn" : "spring") };
+              }
+              document.getElementById("sheet-creview-mine").classList.remove("on");
+              openCreview(c, "form");
+            };
+            if ((typeof byCode === "function") && byCode(r.code)) { open(); return; }
+            /* 起動直後は COURSES が時間割の科目だけ（カタログ未読込）で、
+               時間割に入っていない科目は byCode が引けず、編集が無反応に
+               なっていた。カタログを読み込んでから開き直す。 */
+            if (typeof __ensureLight === "function" && !window.__lightMerged){
+              __ensureLight().then(open).catch(open);
+            } else open();
           });
         });
         body.querySelectorAll("[data-crvdel]").forEach(function(b){
