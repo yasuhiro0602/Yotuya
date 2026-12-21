@@ -71,7 +71,15 @@
     <meta name="apple-mobile-web-app-title" content="上智生のミカタ" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+    <!-- 起動高速化（2026-12-21 round78 / audit3）：フォント CSS を
+         非ブロッキング化。通常の stylesheet は後続の全インライン
+         スクリプト実行を到着まで止める（コールドキャッシュで約0.9秒、
+         ハーネス実測）。media="print" で読み込み、到着時に all へ
+         切り替える。display=swap のため到着までは代替フォント表示で、
+         スプラッシュ表示中に切り替わる。 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet" /></noscript>
     <script>(function(){try{var m=localStorage.getItem("mikata-appearance");if(m==="dark"||m==="light"){document.documentElement.setAttribute("data-appearance",m);}window.__appearanceMode=(m==="dark"||m==="light")?m:"system";}catch(e){window.__appearanceMode="system";}})();</script>
     <link rel="preload" as="image" href="splash.jpg" fetchpriority="high" />
     <style id="critical-bg">/* 起動直後の単色画面防止：body 解析（head 約1MB の後）まで
@@ -7038,7 +7046,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #417-r77</div>
+            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #418-r78</div>
             
           </div>
 
@@ -14052,6 +14060,14 @@ function __splitGrading(rows){
         if (!canvas) return;
         if (window.__fbAccount && window.__fbAccount.username){
           if (drawRealQR(canvas, window.__fbAccount.username)) return;
+          /* round78: ライブラリは起動時に読み込まない。到着後に描き直す
+             （それまではプレースホルダ表示）。 */
+          if (typeof window.qrcode !== "function" && window.__loadScriptOnce){
+            window.__loadScriptOnce("https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js").then(function(){
+              drawMyQR(document.getElementById("my-qr-mini"));
+              drawMyQR(document.getElementById("my-qr-big"));
+            }).catch(function(){});
+          }
         }
         drawQRPlaceholder(canvas);
       }
@@ -14453,7 +14469,22 @@ function __splitGrading(rows){
         }
         var video = document.getElementById("scan-video");
         if (typeof window.jsQR !== "function"){
-          scanFail("読み取り用の部品を読み込めませんでした", "通信環境を確認してください。@IDを友だち検索欄に貼って探すこともできます。");
+          /* round78: ライブラリは起動時に読み込まない。ここで読み込んで
+             到着後にスキャンを再開する（失敗時は従来の案内を出す）。 */
+          if (!window.__loadScriptOnce || window.__scanLibLoading){
+            scanFail("読み取り用の部品を読み込めませんでした", "通信環境を確認してください。@IDを友だち検索欄に貼って探すこともできます。");
+            return;
+          }
+          window.__scanLibLoading = true;
+          setScanStatus('読み取り用の部品を読み込んでいます<span>少々お待ちください…</span>');
+          window.__loadScriptOnce("https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js").then(function(){
+            window.__scanLibLoading = false;
+            if (typeof window.jsQR === "function"){ startScan(); }
+            else scanFail("読み取り用の部品を読み込めませんでした", "通信環境を確認してください。@IDを友だち検索欄に貼って探すこともできます。");
+          }).catch(function(){
+            window.__scanLibLoading = false;
+            scanFail("読み取り用の部品を読み込めませんでした", "通信環境を確認してください。@IDを友だち検索欄に貼って探すこともできます。");
+          });
           return;
         }
         if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function" || !video){
@@ -20369,6 +20400,56 @@ function __splitGrading(rows){
       })();
     })();
     </script>
+<script id="boot-gate-fix">
+/* round78（audit3）：このブロックを本体スクリプト直後へ移設した
+   （従来はモジュールスクリプト等の後ろ）。解除ポーリングの開始を
+   早め、初回描画→スプラッシュ解除の待ち（実測約0.42秒）を削る。
+   解除条件・保持条件は一切変更していない。 */
+/* 実機修正（2026-12-11）：従来は boot-pending で時間割ビュー全体を隠して
+   いたため、スプラッシュが消えた後に単色（エンジ）の空白画面が数秒
+   出ていた。ビューは二度と隠さず、確定するまでスプラッシュ（イラスト）
+   を保持する形に変更。保持の上限はスプラッシュ側3800ms、こちらの
+   ポーリング上限は3500ms＋強制解除4000msで、必ず開く。 */
+(function(){
+  var v = document.getElementById('view-tt');
+  function release(){
+    window.__ttBootHold = false;
+    if (v) v.classList.remove('boot-pending');
+    if (window.__splashDone) window.__splashDone();
+    if (window.__splashSettled) window.__splashSettled();
+  }
+  if (!v) { release(); return; }
+  /* 本人の時間割スナップショットが既に出ているときは保持しない */
+  if (window.__ttSnapAt) { release(); return; }
+  var t0 = Date.now();
+  if (window.__ttBootHold && typeof window.__ensureLight === 'function') {
+    try { window.__ensureLight().catch(function(){}); } catch (e) {}
+  }
+  /* 起動高速化（2026-12-21 round76）：端末内 fullstate（uid マーカーの
+     アカウント分）が完全で、本編の初回描画がその科目セルを既に描いて
+     いるなら、その描画はスナップショットと同等の確度があるとして、
+     プル＋カタログ到着を待たずにスプラッシュを解除する。従来は
+     スナップショットが無い／版数不一致の起動がすべてこの経路に落ち、
+     実機で約3.5〜4秒スプラッシュが保持されていた。ゲスト（マーカー
+     無し）では __ttLocalStateOk が立たないため従来どおり。 */
+  function gridDrawn(){
+    try {
+      var g = document.getElementById('tt-grid');
+      return !!(g && g.querySelector('.cell.course'));
+    } catch (e) { return false; }
+  }
+  var iv = setInterval(function() {
+    var ready = window.__ttBootHold
+      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 3500 || (window.__ttLocalStateOk && window.__ttBootFsKey && window.__ttBootFsKey !== "mikata-fullstate-v1" && gridDrawn()))
+      : (typeof window.__fbAccount !== 'undefined' || Date.now() - t0 > 1200);
+    if (ready){
+      clearInterval(iv);
+      release();
+    }
+  }, 16);
+  setTimeout(function(){ clearInterval(iv); release(); }, 4000);
+})();
+</script>
 <script id="deferred-regplan-bridge">
 /* 起動構造化（2026-12-10 step2）：履修登録プラン本体（旧インライン
    約2.07MB）は deferred-regplan.js へ分離し、初回描画の後に背景で、
@@ -20681,8 +20762,10 @@ html, body{ overflow-x:hidden !important; }
   } catch (e) {}
 })();
 </script>
-    <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <!-- 起動高速化（2026-12-21 round78 / audit3）：qrcode-generator と
+         jsQR は起動時の defer キューから外し、利用箇所（自分のQR表示＝
+         drawMyQR、QRスキャン開始＝startScan）で __loadScriptOnce により
+         必要時に読み込む。どちらも従来からライブラリ有無でガード済み。 -->
     <script type="module">
       /* ============================================================
          Firebase連携 v2（ログイン／プロフィール／本物QR／実検索・友だち保存）
@@ -22874,52 +22957,6 @@ html, body{ overflow-x:hidden !important; }
       if (Date.now() - t > 900) { sh.classList.remove('mi-closing'); seen.delete(sh); }
     });
   }, 300);
-})();
-</script>
-<script id="boot-gate-fix">
-/* 実機修正（2026-12-11）：従来は boot-pending で時間割ビュー全体を隠して
-   いたため、スプラッシュが消えた後に単色（エンジ）の空白画面が数秒
-   出ていた。ビューは二度と隠さず、確定するまでスプラッシュ（イラスト）
-   を保持する形に変更。保持の上限はスプラッシュ側3800ms、こちらの
-   ポーリング上限は3500ms＋強制解除4000msで、必ず開く。 */
-(function(){
-  var v = document.getElementById('view-tt');
-  function release(){
-    window.__ttBootHold = false;
-    if (v) v.classList.remove('boot-pending');
-    if (window.__splashDone) window.__splashDone();
-    if (window.__splashSettled) window.__splashSettled();
-  }
-  if (!v) { release(); return; }
-  /* 本人の時間割スナップショットが既に出ているときは保持しない */
-  if (window.__ttSnapAt) { release(); return; }
-  var t0 = Date.now();
-  if (window.__ttBootHold && typeof window.__ensureLight === 'function') {
-    try { window.__ensureLight().catch(function(){}); } catch (e) {}
-  }
-  /* 起動高速化（2026-12-21 round76）：端末内 fullstate（uid マーカーの
-     アカウント分）が完全で、本編の初回描画がその科目セルを既に描いて
-     いるなら、その描画はスナップショットと同等の確度があるとして、
-     プル＋カタログ到着を待たずにスプラッシュを解除する。従来は
-     スナップショットが無い／版数不一致の起動がすべてこの経路に落ち、
-     実機で約3.5〜4秒スプラッシュが保持されていた。ゲスト（マーカー
-     無し）では __ttLocalStateOk が立たないため従来どおり。 */
-  function gridDrawn(){
-    try {
-      var g = document.getElementById('tt-grid');
-      return !!(g && g.querySelector('.cell.course'));
-    } catch (e) { return false; }
-  }
-  var iv = setInterval(function() {
-    var ready = window.__ttBootHold
-      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 3500 || (window.__ttLocalStateOk && window.__ttBootFsKey && window.__ttBootFsKey !== "mikata-fullstate-v1" && gridDrawn()))
-      : (typeof window.__fbAccount !== 'undefined' || Date.now() - t0 > 1200);
-    if (ready){
-      clearInterval(iv);
-      release();
-    }
-  }, 16);
-  setTimeout(function(){ clearInterval(iv); release(); }, 4000);
 })();
 </script>
 <script id="tt-snap-save">
