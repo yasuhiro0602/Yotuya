@@ -3618,12 +3618,20 @@ html[data-appearance="light"] .task-remain.soon{ color:#C22F47; }
 /* 友達の時間割（#sheet-friend）も自分の時間割と同じセルサイズ・同じフォントに
    そろえる。従来は .tt の既定行高 var(--ch)=72px（短い画面で62px）しかなく、
    自分のグリッド（1fr 行で約100px）よりセルが低く、長い科目名がチップの
-   位置まで流れ込んで教室チップと重なっていた。--ch を自分の1限あたりの
-   高さに合わせ、.cn のフォントも #tt-grid と同じ値にする。 */
-#sheet-friend .tt{ --ch:calc(14.881vh - 25.4px); }
-#friend-sheet-body{ padding-left:5px; padding-right:5px; }
-#friend-sheet-body .panel:first-child{ padding-left:0; padding-right:0; }
-#friend-sheet-body .panel:first-child .ph{ padding-left:16px; padding-right:16px; }
+   位置まで流れ込んで教室チップと重なっていた。
+   round75（2026-12-21）: --ch の近似式（較正式）をやめ、自分のグリッドと
+   完全に同じ寸法にする。行テンプレートは friendWeekGridHTML が自分の
+   renderTT と同じ組み立てでインライン指定する（22px / 1fr×時限数 /
+   昼休み18px / オンデマ minmax(72px,.72fr)）。高さは自分のグリッド実測
+   （440×956・トップバー表示・5限+オンデマ行で 774.50px = 100dvh − 181.5px、
+   セーフエリアぶんは自分のグリッドと同じだけ差し引く）に合わせ、
+   gap も自分の 2px に統一する。横は #friend-sheet-body の左右パディング
+   9px + パネル枠1px で自分のグリッドと同じ左端・幅（410px@440幅）に
+   なるよう、時間割パネル（.fr-tt-panel）の左右パディングを 0 にする。 */
+#sheet-friend .tt{ height:calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 181.5px); gap:2px; }
+#friend-sheet-body{ padding-left:9px; padding-right:9px; }
+#friend-sheet-body .fr-tt-panel{ padding-left:0; padding-right:0; }
+#friend-sheet-body .fr-tt-panel .ph{ padding-left:16px; padding-right:16px; }
 #sheet-friend .cell.course .cn{ font-size:11px !important; font-weight:800; line-height:1.22; display:block !important; -webkit-line-clamp:unset !important; -webkit-box-orient:unset !important; overflow:visible !important; }
 #sheet-friend .cell.course .cn.f-m{ font-size:10.6px !important; }
 #sheet-friend .cell.course .cn.f-s{ font-size:9.6px !important; line-height:1.26 !important; letter-spacing:-.02em; }
@@ -7013,7 +7021,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #414-r74</div>
+            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #415-r75</div>
             
           </div>
 
@@ -13693,7 +13701,7 @@ function __splitGrading(rows){
           html += '<p class="fr-none">この友達は時間割を共有していません<span>' + esc(f.name) + "が共有をオンにすると、ここに時間割が表示されます。</span></p>";
         } else {
           /* 相手の週間時間割グリッド（自分の時間割と同じ見た目・読み取り専用） */
-          html += '<div class="panel"><div class="ph">' + esc(f.name) + adminBadgeHtml(f) + 'の時間割</div>' + friendWeekGridHTML(f) + "</div>";
+          html += '<div class="panel fr-tt-panel"><div class="ph">' + esc(f.name) + adminBadgeHtml(f) + 'の時間割</div>' + friendWeekGridHTML(f) + "</div>";
         }
         /* この友達への共有設定（案01：設定は一覧からこのシートへ集約） */
         html += '<div class="panel"><div class="ph">' + esc(f.name) + adminBadgeHtml(f) + 'への共有設定</div>' +
@@ -13797,8 +13805,15 @@ function __splitGrading(rows){
           PERIODS.forEach(function(p){
             var c = courseAt(d, p.n);
             if (!c || isOnDemandRec(c)) return;
-            tt.push({ code:c.code, name:dispTitle(c), day:d, period:p.n, room:c.room || "" });
+            /* round75: 本人がその科目に付けている色（hueIdx / density）も
+               一緒に渡す。友だち側のグリッドはこの色で描く（色情報が無い
+               旧ペイロードは従来どおり一律クラレットで描く）。 */
+            tt.push({ code:c.code, name:dispTitle(c), day:d, period:p.n, room:c.room || "", hueIdx:hueIdxOf(c), density:densityOf(c) });
           });
+          /* round75: オンデマンド科目も period:7 として渡す（友だち側の
+             オンデマ行に表示するため）。 */
+          var oc = courseAt(d, 7);
+          if (oc) tt.push({ code:oc.code, name:dispTitle(oc), day:d, period:7, room:oc.room || "", hueIdx:hueIdxOf(oc), density:densityOf(oc) });
         }
         var ov = [];
         var base = new Date(); base.setHours(0, 0, 0, 0);
@@ -13916,7 +13931,19 @@ function __splitGrading(rows){
         (cal.ov || []).forEach(function(o){ if (o && o.date === tds) ovToday[o.code] = o; });
         var visDays = TT_SHOW_SAT ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
         var nowP = periodNow();
-        var html = '<div class="tt" role="grid" aria-label="' + esc(f.name) + 'の週間時間割" style="grid-template-columns:28px repeat(' + visDays.length + ',minmax(0,1fr))">';
+        /* round75: 行テンプレートを自分の renderTT と同じ組み立てにする
+           （22px / 1fr×時限数 / 昼休み18px / オンデマ minmax(72px,.72fr)）。
+           従来は .tt の既定テンプレート（30px / --ch×6 / 24px / 40px の
+           9行）で、内容が7行しか流れず下に空トラックが残り、セルも
+           自分のグリッドより小さかった。 */
+        var rows = ["22px"];
+        PERIODS.forEach(function(p){
+          if (p.n > TT_MAXP) return;
+          rows.push("1fr");
+          if (p.n === 2) rows.push("18px");
+        });
+        if (TT_SHOW_OD) rows.push("minmax(72px,.72fr)");
+        var html = '<div class="tt" role="grid" aria-label="' + esc(f.name) + 'の週間時間割" style="grid-template-rows:' + rows.join(" ") + ';grid-template-columns:28px repeat(' + visDays.length + ',minmax(0,1fr))">';
         html += "<div></div>";
         visDays.forEach(function(i){
           var hd = parseDateStr(dateStrForWeekday(i, 0));
@@ -13928,7 +13955,10 @@ function __splitGrading(rows){
           visDays.forEach(function(di){
             var t = byCell[di + "|" + p.n];
             if (t){
-              var shim = { code:t.code, title:t.name || "", hueIdx:hueForCode(t.code), density:"deep" };
+              /* round75: ペイロードに本人の色（hueIdx / density）があれば
+                 その色で描く。無い旧ペイロードは従来どおり一律クラレット
+                 （hueForCode は定数6を返す＋density "deep"）。 */
+              var shim = { code:t.code, title:t.name || "", hueIdx:(typeof t.hueIdx === "number" ? t.hueIdx : hueForCode(t.code)), density:((typeof t.density === "string" && t.density) ? t.density : "deep") };
               var o = (di === TODAY7) ? ovToday[t.code] : null;
               var isCancel = !!(o && o.type === "cancel");
               var roomTxt = (o && o.type === "room") ? (o.room || "") : (t.room || "");
@@ -13942,6 +13972,22 @@ function __splitGrading(rows){
           });
           if (pi === 1) html += '<div></div><div class="lunchrow">昼休み 12:35–13:30</div>';
         });
+        /* round75: オンデマ行も自分のグリッドと同じに描く（従来は行自体が
+           無く、ペイロードの period:7 は捨てられていた）。 */
+        if (TT_SHOW_OD){
+          html += '<div class="pl pl-od"><b>オンデマ</b></div>';
+          visDays.forEach(function(di){
+            var t = byCell[di + "|7"];
+            if (t){
+              var shim = { code:t.code, title:t.name || "", hueIdx:(typeof t.hueIdx === "number" ? t.hueIdx : hueForCode(t.code)), density:((typeof t.density === "string" && t.density) ? t.density : "deep") };
+              html += '<div class="cell course" style="background:' + resBg(shim) + ";color:" + resInk(shim) + '" aria-label="' + esc(t.name || "") + " " + DAYS[di] + " オンデマンド" + '">' +
+                '<span class="cn' + titleCls(shim) + '">' + cellTitleHtml(shim) + "</span>" +
+                (cellRoom(t.room || "") ? '<span class="' + roomCls(t.room || "") + '" style="color:' + pillTextOf(shim) + '">' + esc(cellRoom(t.room || "")) + "</span>" : "") + "</div>";
+            } else {
+              html += '<div class="cell empty"></div>';
+            }
+          });
+        }
         html += "</div>";
         if (!(cal.tt || []).length){
           html += '<p class="share-note" style="margin-top:8px">表示できる時間割がまだ届いていません。相手がアプリを開くと同期されます。</p>';
@@ -17197,6 +17243,25 @@ function __splitGrading(rows){
         }
         return null;
       }
+      /* round75: 年度を問わず「その科目・その教員の自分のレビュー」を探す。
+         マイページの一覧（crevMineAll）は全年度を並べるのに、編集側が
+         CREV_YEAR 決め打ちだったため、過去年度のレビューは編集を開いても
+         空の新規フォームになり、送信すると別レビューが増えてしまった。
+         一覧に出ているレビューは、そのレビュー自体を開いて直せるように
+         するための受け皿（複数年度あれば一番新しい年度を返す）。 */
+      function crevMineForAny(code, teacher){
+        var k = crevKey(code, teacher);
+        var best = null;
+        var consider = function(r){
+          if (r && crevKey(r.code, r.teacher) === k && (!best || (r.year || 0) > (best.year || 0))) best = r;
+        };
+        for (var i = 0; i < myReviews.length; i++) consider(myReviews[i]);
+        var myUid = crevMyUid();
+        var list = crevRemote[k];
+        if (myUid && list) for (var j = 0; j < list.length; j++){ if (list[j].uid === myUid) consider(list[j]); }
+        for (var m = 0; m < crevRemoteMine.length; m++) consider(crevRemoteMine[m]);
+        return best;
+      }
       function crevAvg(list, key){
         var s = 0, n = 0;
         list.forEach(function(r){ if (r[key]) { s += r[key]; n++; } });
@@ -17423,7 +17488,7 @@ function __splitGrading(rows){
           '<div class="crv-hist">' + hist + '</div>' +
           '<div class="crv-as-axes">楽単度 ' + (aR2 == null ? "－" : aR2.toFixed(1)) + '・充実度 ' + (aJ2 == null ? "－" : aJ2.toFixed(1)) + (aF2 == null ? "" : '・落単度 ' + aF2.toFixed(1)) + (aT2 == null ? "" : '・テスト難易度 ' + aT2.toFixed(1)) + '</div>' +
           (attN ? '<div class="crv-as-axes">出席確認：毎回 ' + attC["毎回"] + '人・時々 ' + attC["時々"] + '人・なし ' + attC["なし"] + '人</div>' : '') + '</div></div>';
-        var mineQ = crevMineFor(c.code, c.teacher, CREV_YEAR);
+        var mineQ = crevMineFor(c.code, c.teacher, CREV_YEAR) || crevMineForAny(c.code, c.teacher);
         h += '<button type="button" class="crv-write-top">' + (mineQ ? "自分のレビューを編集する" : "＋ レビューを書く") + '</button>';
         if (list.length >= 3){
           var gcount = { S:0, A:0, B:0, C:0 };
@@ -17611,9 +17676,14 @@ function __splitGrading(rows){
       }
       var crvForm = null;
       function crevTermLabel(c){ return c.term === "autumn" || c.term === "fall" ? "秋学期" : "春学期"; }
-      function openCreview(c, mode){
+      function openCreview(c, mode, target){
         if (!c) return;
-        var mine = crevMineFor(c.code, c.teacher, CREV_YEAR);
+        /* round75: 一覧でタップされたレビューそのもの（target）が渡されたら
+           それを開く。無ければ今年度分を優先し、それも無ければ年度を
+           問わず既存のレビューを開く（過去年度のレビューが空の新規
+           フォームで開いてしまう事故の修正）。 */
+        if (target && crevKey(target.code, target.teacher) !== crevKey(c.code, c.teacher)) target = null;
+        var mine = target || crevMineFor(c.code, c.teacher, CREV_YEAR) || crevMineForAny(c.code, c.teacher);
         crvForm = {
           course: c,
           rakutan: mine ? (mine.rakutan || 0) : 0,
@@ -17626,6 +17696,8 @@ function __splitGrading(rows){
           tags: mine ? (mine.tags || []).slice() : [],
           line: mine ? (mine.line || "") : "",
           comment: mine ? (mine.comment || "") : "",
+          year: mine ? mine.year : CREV_YEAR,
+          mineRef: mine || null,
           editing: !!mine
         };
         var ttl = document.getElementById("creview-ttl");
@@ -17660,7 +17732,7 @@ function __splitGrading(rows){
         var inTT = false;
         try { inTT = (typeof IN_TT !== "undefined" && IN_TT.indexOf(c.code) >= 0) || (typeof isPlaced === "function" && isPlaced(c)); } catch (e) {}
         var h = '<div class="acard"><h3 class="crv-form-title">' + esc(dispTitle(c)) + '（担当：' + esc(c.teacher || "") + '）</h3>' +
-          '<p class="crv-term">' + CREV_YEAR + '年度・' + crevTermLabel(c) + 'に履修</p>' +
+          '<p class="crv-term">' + (crvForm.year || CREV_YEAR) + '年度・' + crevTermLabel(c) + 'に履修</p>' +
           crvStarRow("rakutan", "楽単度") +
           crvStarRow("juujitsu", "内容充実度") +
           crvStarRow("failRisk", "落単度") +
@@ -17779,7 +17851,10 @@ function __splitGrading(rows){
             nen = profile.year ? String(profile.year) + "年" : "";
           }
         } catch (e) {}
-        var mine = crevMineFor(c.code, c.teacher, CREV_YEAR);
+        /* round75: 開いたときに掴んだレビュー（mineRef）をそのまま更新
+           する。年度を問わず同じレビュー（同じドキュメント）を書き換え、
+           年度も id も変えない。新規作成は既存レビューが無い時だけ。 */
+        var mine = crvForm.mineRef || crevMineFor(c.code, c.teacher, CREV_YEAR) || crevMineForAny(c.code, c.teacher);
         var saved = null;
         if (mine){
           mine.rakutan = crvForm.rakutan; mine.juujitsu = crvForm.juujitsu; mine.osusume = crvForm.osusume;
@@ -19596,7 +19671,9 @@ function __splitGrading(rows){
                 c = { code: r.code, teacher: r.teacher || "", title: r.code, term: (r.term === "秋学期" ? "autumn" : "spring") };
               }
               document.getElementById("sheet-creview-mine").classList.remove("on");
-              openCreview(c, "form");
+              /* round75: タップされたレビューそのものを渡す（年度違いでも
+                 そのレビューが開くように）。 */
+              openCreview(c, "form", r);
             };
             if ((typeof byCode === "function") && byCode(r.code)) { open(); return; }
             /* 起動直後は COURSES が時間割の科目だけ（カタログ未読込）で、
