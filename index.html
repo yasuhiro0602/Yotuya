@@ -3667,6 +3667,17 @@ html[data-appearance] #view-me, #view-me{ background:transparent !important; }
 .v2-sem-opt:active{ transform:scale(.98); }
 </style>
 <style id="topspace-fix">#view-tt{padding-top:6px !important;}#view-tt .next-strip{margin-top:8px !important;}#view-tt .tt .dh{padding:3px 0 !important;}</style>
+<style id="strip-reserve-fix">
+/* round80（2026-12-21）: 次の授業ストリップ非表示時にセルが伸びる問題。
+   hideStrip が display:none で潰すと占有高 37.11px が .tt-fill の
+   flex:1 グリッドに流れ込み、全時限セルが +8.94px（440×956実測）縦に
+   伸びていた。非表示時は visibility:hidden で場所を確保する
+   （renderNextStrip 側）。その際、空のストリップは本文行が無く
+   padding+border の 16px まで縮むので、表示時の実測高 37.11px
+   （padding 7+7 / border 1×2 / 本文行 21.11）を min-height で保証し、
+   表示・非表示どちらの状態でもグリッド寸法を不変に保つ。 */
+#view-tt .next-strip{ min-height:37.11px; box-sizing:border-box; }
+</style>
 <style id="week-grid-style">
 #view-day.day-flex > #day-week:not([hidden]){ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
 #week-grid{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; align-items:stretch; }
@@ -7051,7 +7062,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #419-r79</div>
+            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #421-r81</div>
             
           </div>
 
@@ -10215,25 +10226,35 @@ window.__loadScriptOnce = function(src){
          「四谷キャンパス内／キャンパス外」）は全部出さない。
          出すのは対象授業の「限」と「教室番号」だけ（科目名は出さない）。
          対象授業の選び方は従来どおり（授業中はその授業、それ以外は
-         次の授業。休講は対象外）。ただし表示が限＋教室だけになり曜日を
-         出さないため、対象は今日の授業に限る（明日の授業を今日のものと
-         誤認させない）。対象が無ければストリップ自体を隠す。
-         教室はグリッドのセルと同じ解決（今週の教室変更を反映し、
+         次の授業。休講は対象外）。
+         2026-12-21 21:01 康裕の追加指示で対象範囲を変更：今日の授業が
+         無くなってもストリップは消さず、時間割にある直近の次の授業
+         （次の日でも三日後でも）を常に出す。曜日は出さない（限＋教室
+         のみ、という表示ルールは不変）。時間割に今後の授業が一つも
+         無いときだけ空にし、その場合も round80 の場所確保でグリッド
+         の寸法は変わらない。
+         教室はグリッドのセルと同じ解決（対象日の教室変更を反映し、
          （教室名なし）・空欄なら限だけ出す）。geo-chip はバーから撤去
          （renderGeoChip は要素なしで無動作になる。判定・記録は不変）。 */
       function findNext(fromDay, fromMins){
-        for (var off = 0; off < 6; off++){
+        /* 探索範囲は週パターンの2周分（14ステップ）。今日の残り→
+           翌日以降を時系列順にたどり、直近の次の授業を必ず拾う。
+           次の回が休講の日は、その科目の翌週の回まで届く。
+           fromDay は月=0…土=5、日曜は仮想の 6（＝次の月曜の位置）。 */
+        for (var off = 0; off < 14; off++){
           var di = (fromDay + off) % 6;
           var wkOff = Math.floor((fromDay + off) / 6);
           for (var i = 0; i < PERIODS.length; i++){
             var p = PERIODS[i];
-            if (off === 0 && p.sm <= fromMins) continue;
+            /* 開始済みの時限を飛ばすのは「今日」のときだけ（週ずれ 0）。
+               日曜（fromDay=6）は off=0 でも対象は翌月曜なので飛ばさない */
+            if (off === 0 && wkOff === 0 && p.sm <= fromMins) continue;
             var c = courseAt(di, p.n);
             if (!c) continue;
             /* 休講（その日付の自分の登録）は「次の授業」から外す */
             var chg = effChange(c.code, dateStrForWeekday(di, wkOff));
             if (chg && chg.type === "cancel") continue;
-            return { c:c, p:p, off:off };
+            return { c:c, p:p, off:off, di:di, wkOff:wkOff };
           }
         }
         return null;
@@ -10259,14 +10280,22 @@ window.__loadScriptOnce = function(src){
         function hideStrip(){
           main.textContent = ""; main.title = ""; main.style.flex = "";
           time.textContent = ""; time.title = ""; time.style.display = "none";
-          if (strip) strip.style.display = "none";
+          /* round80: display:none で潰すとストリップの占有高（37.11px）が
+             .tt-fill（固定高 flex column）の flex:1 グリッドに流れ込み、
+             全時限セルが縦に伸びる（康裕実機 2026-12-21 20:53、授業終了後
+             の自分の時間割だけ青学サイズ化。友だちシートにはストリップが
+             無いので正常サイズ）。場所は確保したまま visibility で消し、
+             セル寸法を表示時と常に一致させる（#strip-reserve-fix）。 */
+          if (strip){ strip.style.display = ""; strip.style.visibility = "hidden"; }
           setNsTarget(null);
         }
-        function showStrip(c, period){
-          /* 教室はグリッドのセルと同じ解決：今週の教室変更を反映し
+        function showStrip(c, period, dateStr){
+          /* 教室はグリッドのセルと同じ解決：対象日の教室変更を反映し
              cellRoom で正規化する。（教室名なし）と空欄は教室なし扱いで
-             限だけ出す。科目名はツールチップにも入れない */
-          var chg = effChange(c.code, dateStrForWeekday(TODAY_IDX, 0));
+             限だけ出す。科目名はツールチップにも入れない。
+             dateStr は対象授業の実日付（未来日の授業では今日ではなく
+             その日の変更を見に行く）。省略時は今日。 */
+          var chg = effChange(c.code, dateStr || dateStrForWeekday(TODAY_IDX, 0));
           var room = cellRoom((chg && chg.type === "room") ? chg.newRoom : c.room);
           if (room === "（教室名なし）") room = "";
           main.textContent = period + "限";
@@ -10277,10 +10306,12 @@ window.__loadScriptOnce = function(src){
           time.textContent = room;
           time.title = "";
           time.style.display = room ? "" : "none";
-          if (strip) strip.style.display = "";
+          if (strip){ strip.style.display = ""; strip.style.visibility = ""; }
           setNsTarget(c);
         }
-        if (TODAY_IDX < 0){ hideStrip(); return; }
+        /* 日曜（TODAY_IDX=-1）は今日のコマが無いので、探索起点を
+           仮想の曜日位置 6（翌月曜）にして次の授業を探す */
+        var fromDay = TODAY_IDX < 0 ? 6 : TODAY_IDX;
         var d = new Date(); var mins = d.getHours() * 60 + d.getMinutes();
         var nowP = periodNow();
         if (nowP !== null){
@@ -10291,9 +10322,11 @@ window.__loadScriptOnce = function(src){
             if (!(chg0 && chg0.type === "cancel")){ showStrip(c0, nowP); return; }
           }
         }
-        var nx = findNext(TODAY_IDX, mins);
-        /* 曜日を出さない表示のため、対象は今日の授業だけにする */
-        if (nx && nx.off === 0){ showStrip(nx.c, nx.c.period); return; }
+        var nx = findNext(fromDay, mins);
+        /* 2026-12-21 21:01 康裕の指示：今日の授業が終わっても消さず、
+           次の授業（翌日以降でも）を出す。空になるのは時間割に今後の
+           授業が一つも無いときだけ */
+        if (nx){ showStrip(nx.c, nx.c.period, dateStrForWeekday(nx.di, nx.wkOff)); return; }
         hideStrip();
       }
 
