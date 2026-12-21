@@ -4102,6 +4102,18 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
        する（boot-gate が解除する。上限はスプラッシュ側3800ms）。
        スナップショットが描けた場合は下で解除する。 */
     window.__ttBootHold = true;
+    /* 起動高速化（2026-12-21 round76）：スナップショットが使えない起動でも、
+       このアカウントの端末内 fullstate（配置＋配置レコード）が完全なら、
+       本編の初回描画（端末内状態からの描画）はスナップショットと同等に
+       信頼できる。boot-gate がその描画を確認した時点でスプラッシュを
+       解除するための旗。uid マーカーが無い（ゲスト）場合は立てない。 */
+    try {
+      var __fsBoot = JSON.parse(localStorage.getItem("mikata-fullstate-v1::" + uid) || "null");
+      if (__fsBoot && __fsBoot.placed && Object.keys(__fsBoot.placed).length > 0 &&
+          __fsBoot.placedRecs && Object.keys(__fsBoot.placedRecs).length > 0) {
+        window.__ttLocalStateOk = true;
+      }
+    } catch (e) {}
     var raw = localStorage.getItem(key);
     if (!raw) return;
     var snap = JSON.parse(raw);
@@ -4117,11 +4129,12 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       function p2(n){ return (n < 10 ? "0" : "") + n; }
       return mon.getFullYear() + "-" + p2(mon.getMonth() + 1) + "-" + p2(mon.getDate());
     })();
-    if (!snap.wk || snap.wk !== wkNow) {
-      try { window.__bootDiagSnap = { state: "stale", wk: snap.wk || null, codes: (snap.codes || []).length }; } catch (e) {}
-      try { localStorage.removeItem(key); } catch (e) {}
-      return;
-    }
+    /* 週の判定は版数・完全性の後へ回す（round76）：週だけが古くても、
+       版数（配置・配置順・日付つき変更・学期）が一致していれば時間割の
+       中身は同一なので、週バッジの差し替えは後続の実描画に任せて
+       スナップショットを即時表示する（従来は破棄して約4秒の
+       スプラッシュ保持になっていた＝週替わり月曜の初回起動）。 */
+    var snapWkStale = !snap.wk || snap.wk !== wkNow;
     /* 版数チェック（2026-12-10 step3）：週が合っていても、保存後に
        時間割データ（配置・配置順・日付つき変更・学期）が変わっていれば
        スナップショットは描かずに破棄する。課題など無関係な変更では
@@ -4184,6 +4197,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
       window.__ttBootIncomplete = true;
       return;
     }
+    if (snapWkStale) window.__ttSnapStaleWeek = true;
     window.__ttSnapDv = snap.dv;
     var g = document.getElementById("tt-grid");
     if (!g) return;
@@ -4198,7 +4212,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     window.__ttBootHold = false;
     window.__ttSnapAt = Date.now();
     if (window.__bootMark) window.__bootMark("snap");
-    try { window.__bootDiagSnap = { state: "applied", wk: snap.wk || null, codes: (snap.codes || []).length }; } catch (e) {}
+    try { window.__bootDiagSnap = { state: snapWkStale ? "applied-stale-week" : "applied", wk: snap.wk || null, codes: (snap.codes || []).length }; } catch (e) {}
     window.__ttSnapUid = uid || "";
     window.__ttSnapCodes = snap.codes || [];
     window.__ttSnapHTML = snap.html;
@@ -4254,6 +4268,9 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     mo.observe(g, { childList: true });
     var iv = setInterval(function(){
       if (done) return;
+      /* 週遅れスナップショット（round76）：本編の初回描画（今週の実データ
+         描画）が済んだら、プル完了を待たずにそちらへ渡す。 */
+      if (window.__ttSnapStaleWeek && window.__bootMarks && window.__bootMarks.bootDone) { lift(true); return; }
       if (window.__syncPullDone === true) { lift(true); return; }
       if (window.__fbAccount === null) { lift(true); return; }
       if (window.__fsUid && window.__fsUid !== window.__ttSnapUid) { lift(true); return; }
@@ -7021,7 +7038,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #415-r75</div>
+            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #416-r76</div>
             
           </div>
 
@@ -22854,9 +22871,22 @@ html, body{ overflow-x:hidden !important; }
   if (window.__ttBootHold && typeof window.__ensureLight === 'function') {
     try { window.__ensureLight().catch(function(){}); } catch (e) {}
   }
+  /* 起動高速化（2026-12-21 round76）：端末内 fullstate（uid マーカーの
+     アカウント分）が完全で、本編の初回描画がその科目セルを既に描いて
+     いるなら、その描画はスナップショットと同等の確度があるとして、
+     プル＋カタログ到着を待たずにスプラッシュを解除する。従来は
+     スナップショットが無い／版数不一致の起動がすべてこの経路に落ち、
+     実機で約3.5〜4秒スプラッシュが保持されていた。ゲスト（マーカー
+     無し）では __ttLocalStateOk が立たないため従来どおり。 */
+  function gridDrawn(){
+    try {
+      var g = document.getElementById('tt-grid');
+      return !!(g && g.querySelector('.cell.course'));
+    } catch (e) { return false; }
+  }
   var iv = setInterval(function() {
     var ready = window.__ttBootHold
-      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 3500)
+      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 3500 || (window.__ttLocalStateOk && gridDrawn()))
       : (typeof window.__fbAccount !== 'undefined' || Date.now() - t0 > 1200);
     if (ready){
       clearInterval(iv);
