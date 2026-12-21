@@ -7038,7 +7038,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #416-r76</div>
+            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #417-r77</div>
             
           </div>
 
@@ -7152,11 +7152,11 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
     </div>
 
     <script>window.__ONDEMAND={"BGS51800":"autumn","BGS51900":"spring","BGS53100":"spring","BGS53101":"autumn","BGS53200":"spring","BGS54200":"spring","BGS55400":"spring","BGS57522":"spring","BGS57620":"spring","BGSS1030":"autumn","BGSS3010":"autumn","BGSS3016":"spring","BGSS3018":"spring","BGSS3023":"spring","EEC10602":"spring","EEC50200":"spring","EEC50400":"spring","EEC50901":"spring","EEC55600":"autumn","EEC55700":"autumn","EEC58000":"spring","EEC60301":"spring","EEC61700":"spring","EEC61800":"autumn","EECS5033":"autumn","EECS5038":"spring","EMG50200":"spring","EMG54420":"spring","EMG60400":"spring","EMGS5044":"spring","EMGS5045":"autumn","EMGS5072":"spring","FGS64900":"spring","FHS69000":"spring","FLG61400":"spring","GSB20000":"spring","GSB20011":"spring","GSB20012":"spring","GSB20013":"autumn","GSC102S1":"spring","GSC102S2":"spring","GSC102S3":"autumn","GSC102S4":"autumn","GSF10110":"spring","GSF10114":"autumn","GSF10120":"spring","GSI101A1":"spring","GSI101B1":"autumn","GSI101B2":"autumn","GSI102A1":"spring","GSI102B1":"autumn","GSI102B2":"autumn","GSP20030":"spring","GSP20040":"autumn","GSP20060":"spring","GSP20310":"autumn","GSP20390":"autumn","GSP20600":"spring","GSP20642":"autumn","GSP20650":"spring","GSP21740":"spring","GSP30040":"spring","GSP30050":"autumn","GSP30190":"spring","GSP30240":"spring","GSP30241":"autumn","GSP30250":"autumn","GSS30261":"spring","GST20010":"autumn","GST20100":"spring","HHT56200":"spring","HPS64400":"spring","HPS64800":"spring","HPS64900":"autumn","HPS65000":"spring","HPS65800":"spring","HPS65900":"autumn","HPS67000":"autumn","HSC52800":"autumn","HSC54100":"spring","HSC54200":"spring","LAW50800":"spring","LAW50900":"spring","LAW54200":"spring","LAW62100":"spring","LAW64200":"autumn","LAW65000":"autumn","LAW78420":"autumn","LENG2221":"autumn","LENG3282":"spring","LENG3301":"autumn","LENG5151":"autumn","SCT109E1":"spring","SCT109I1":"spring","SCT116M0":"spring","SCT67000":"autumn","SCT6700E":"autumn","SCT6770E":"spring"};</script>
-<!-- 起動高速化（2026-12-09 実機監査）：Sortable は元は <head> で
-     パースを止めていた。tt-snap-boot より後・本体スクリプトより前の
-     この位置なら、回線が遅くてもスプラッシュとスナップショットが
-     先に描け、本体からの利用順序も変わらない。 -->
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<!-- 起動高速化（2026-12-21 audit2）：Sortable はパースを止める同期タグでは
+     読み込まない（CDN 取得が本体スクリプトと初回描画を止めていた）。
+     本体側で __loadScriptOnce により遅延ロードし、到着後に
+     __initSortables() で並び替えを初期化する（利用側は全て
+     window.Sortable の有無でガード済み）。 -->
 <script>
 /* 起動構造化（2026-12-10 step2）：遅延スクリプトの共通ローダー。
    src ごとに Promise を1つだけ持ち、失敗時はキャッシュを消して
@@ -7562,7 +7562,7 @@ window.__loadScriptOnce = function(src){
         });
         c.plan = expanded;
       });
-      var IN_TT = []; try { var __savedInTt = JSON.parse(localStorage.getItem("mikata-intt-v1") || "null"); if (Array.isArray(__savedInTt)) IN_TT = __savedInTt; } catch (e) {} function saveInTt(){ try { localStorage.setItem(window.__fsUid ? "mikata-intt-v1::" + window.__fsUid : "mikata-intt-v1", JSON.stringify(IN_TT)); } catch (e) {} }
+      var IN_TT = []; try { var __savedInTt = null; var __inttUid = null; try { __inttUid = localStorage.getItem("mikata-auth-uid-v1"); } catch (e) {} if (__inttUid) { try { __savedInTt = JSON.parse(localStorage.getItem("mikata-intt-v1::" + __inttUid) || "null"); } catch (e) {} } if (!Array.isArray(__savedInTt)) __savedInTt = JSON.parse(localStorage.getItem("mikata-intt-v1") || "null"); if (Array.isArray(__savedInTt)) IN_TT = __savedInTt; } catch (e) {} function saveInTt(){ try { localStorage.setItem(window.__fsUid ? "mikata-intt-v1::" + window.__fsUid : "mikata-intt-v1", JSON.stringify(IN_TT)); } catch (e) {} }
       var TT_TERM = "autumn"; /* timetable semester: "spring" | "autumn" | null (no data) */
       var PLACED = {}; /* placed slot entries: key = code|day|period */
       var lastEntry = {}; /* last detail entry shown per code */
@@ -16842,7 +16842,8 @@ function __splitGrading(rows){
         layoutTabPill();
       }
       function initDrawerSortable(el, after){
-        if (!el || !window.Sortable) return;
+        if (!el || !window.Sortable || el.__sortableInit) return;
+        el.__sortableInit = true;
         window.Sortable.create(el, {
           animation: 180,
           delay: 200,
@@ -16889,7 +16890,9 @@ function __splitGrading(rows){
         });
         syncTabbarToDrawer(drawerNavMain);
       }
-      if (tabOrderList && window.Sortable){
+      function initTabOrderSortable(){
+        if (!tabOrderList || !window.Sortable || tabOrderList.__sortableInit) return;
+        tabOrderList.__sortableInit = true;
         window.Sortable.create(tabOrderList, {
           animation: 180,
           delay: 200,
@@ -16907,6 +16910,22 @@ function __splitGrading(rows){
           }
         });
       }
+      /* SortableJS の遅延ロード（2026-12-21 audit2）：到着後に3リストへ
+         初期化する。到着前・失敗時は並び替えだけが無効で他は従来どおり。
+         load イベントでも再試行する（ローダーは失敗時にキャッシュを
+         消すため、再呼び出しで再取得になる）。 */
+      window.__initSortables = function(){
+        initDrawerSortable(drawerNavMain, function(){ syncTabbarToDrawer(drawerNavMain); syncTabOrderList(); });
+        initDrawerSortable(document.getElementById("drawer-nav-sub"), null);
+        initTabOrderSortable();
+      };
+      window.__initSortables();
+      try {
+        window.__loadScriptOnce("https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js").then(function(){ window.__initSortables(); }).catch(function(){});
+      } catch (e) {}
+      window.addEventListener("load", function(){
+        if (!window.Sortable) { try { window.__loadScriptOnce("https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js").then(function(){ window.__initSortables(); }).catch(function(){}); } catch (e) {} }
+      });
       /* swipe: left edge -> open, left swipe (while open) -> close; the panel follows the finger */
       var swStartX = 0, swStartY = 0, swMode = null, swPos = 0;
       function drawerW(){ return drawerEl.offsetWidth || 300; }
@@ -17179,7 +17198,13 @@ function __splitGrading(rows){
          （mikata-intt-v1 の保存先）と切り替え役の __fsSetAccount が使う。 */
       var __fsUid = null;
       window.__fsUid = null;
-      function __fsKey(){ return __fsUid ? __LS_KEY + "::" + __fsUid : __LS_KEY; }
+      function __fsMarkerUid(){ try { return localStorage.getItem("mikata-auth-uid-v1") || null; } catch (e) { return null; } }
+      /* 認証解決前（__fsUid 未確定）でも、uid マーカーがある端末では
+         そのアカウントの保存先を読み書きする（2026-12-21 audit2：
+         従来は起動直後の復元がゲスト側キーを読み、別状態の部分的な
+         時間割が初回描画に出ていた）。マーカーが無ければ従来キー。
+         アカウント確定後は __fsUid が優先される。 */
+      function __fsKey(){ var u = __fsUid || __fsMarkerUid(); return u ? __LS_KEY + "::" + u : __LS_KEY; }
       var __defOv = {};
       var __currentOv = {}; /* 直近に復元した ov（light 到着時の再適用用） */
       var __pendingOv = {}; /* 実体が未到着の科目の ov（保存時に引き継ぐ） */
@@ -19840,6 +19865,7 @@ function __splitGrading(rows){
       function __repArr(dst, src){ dst.length = 0; Array.prototype.push.apply(dst, src); }
       function __repObj(dst, src){ Object.keys(dst).forEach(function(k){ delete dst[k]; }); Object.keys(src).forEach(function(k){ dst[k] = src[k]; }); }
       function __persistRestore(){
+        if (typeof window.__ttBootFsKey === "undefined") { try { window.__ttBootFsKey = __fsKey(); } catch (e) { window.__ttBootFsKey = null; } }
         var d = null;
         try { var raw = localStorage.getItem(__fsKey()); if (raw) d = JSON.parse(raw); } catch (e) {}
         if (!d || d.v !== 1) { __save(); return; }
@@ -22886,7 +22912,7 @@ html, body{ overflow-x:hidden !important; }
   }
   var iv = setInterval(function() {
     var ready = window.__ttBootHold
-      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 3500 || (window.__ttLocalStateOk && gridDrawn()))
+      ? ((window.__syncPullDone === true && window.__lightMerged) || window.__fbAccount === null || Date.now() - t0 > 3500 || (window.__ttLocalStateOk && window.__ttBootFsKey && window.__ttBootFsKey !== "mikata-fullstate-v1" && gridDrawn()))
       : (typeof window.__fbAccount !== 'undefined' || Date.now() - t0 > 1200);
     if (ready){
       clearInterval(iv);
@@ -22950,6 +22976,36 @@ html, body{ overflow-x:hidden !important; }
           if (JSON.stringify(exp) !== JSON.stringify(got)) return;
         }
       } catch (e) { return; } /* 未ログイン・認証未解決の間は保存しない */
+      /* 保存側の完全性（2026-12-21 audit2）：保存済みアカウント状態
+         （fullstate）から数えた表示スロット数よりグリッドの科目セルが
+         少ない描画は部分描画として保存しない。tt-snap-boot の完全性
+         チェックと同一式（学期導出・土曜/オンデマ・学期不一致の
+         除外まで一致）なので、起動側で不完全として弾かれるものは
+         ここでも保存されない。 */
+      try {
+        var fsNow = JSON.parse(localStorage.getItem('mikata-fullstate-v1::' + uid) || 'null');
+        if (fsNow && fsNow.placed) {
+          var semNow = null;
+          try { semNow = localStorage.getItem('mikata-sem-v1'); } catch (e) {}
+          var termNow = 'autumn';
+          if (semNow){
+            if (semNow.indexOf('2026年度') === 0 && semNow.indexOf('春学期') >= 0) termNow = 'spring';
+            else if (semNow.indexOf('2026年度') === 0 && semNow.indexOf('秋学期') >= 0) termNow = 'autumn';
+            else termNow = '';
+          }
+          var slotSet2 = {}, recs2 = fsNow.placedRecs || {};
+          Object.keys(fsNow.placed || {}).forEach(function(k){
+            var pp = k.split('|'), day = +pp[1], per = +pp[2];
+            if (!(day >= 0 && day <= 5 && per >= 1 && per <= 7)) return;
+            if (day === 5 && !fsNow.ttShowSat) return;
+            if (per === 7 && !fsNow.ttShowOd) return;
+            var r2 = recs2[k] || recs2[pp[0] + '|' + termNow + '|' + day + '|' + per];
+            if (r2 && r2.term && termNow && r2.term !== termNow) return;
+            slotSet2[day + '|' + per] = 1;
+          });
+          if (Object.keys(slotSet2).length > codes.length) return;
+        }
+      } catch (e) {}
       var key = 'mikata-ttsnap-v1::' + uid;
       /* ハイライト（今日・現在時限）は保存しない。開いた日時に応じて
          本編が付け直すものなので、焼き込んで次回起動で見せると
