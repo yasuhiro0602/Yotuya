@@ -3640,6 +3640,11 @@ html[data-appearance="light"] .task-remain.soon{ color:#C22F47; }
 #friend-sheet-body{ padding-left:9px; padding-right:9px; }
 #friend-sheet-body .fr-tt-panel{ padding-left:0; padding-right:0; }
 #friend-sheet-body .fr-tt-panel .ph{ padding-left:16px; padding-right:16px; }
+/* round79: 自分のグリッド（#cell-text-fix の #tt-grid .cell.course）は
+   justify-content:center で科目名ブロックを縦中央に置くが、友だち側には
+   対応する指定が無く、科目名がセル上端に張り付いていた（康裕の実機
+   スクショ 2026-12-21 20:23、Eito の時間割）。同じ指定を入れて揃える。 */
+#sheet-friend .cell.course{ justify-content:center; }
 #sheet-friend .cell.course .cn{ font-size:11px !important; font-weight:800; line-height:1.22; display:block !important; -webkit-line-clamp:unset !important; -webkit-box-orient:unset !important; overflow:visible !important; }
 #sheet-friend .cell.course .cn.f-m{ font-size:10.6px !important; }
 #sheet-friend .cell.course .cn.f-s{ font-size:9.6px !important; line-height:1.26 !important; letter-spacing:-.02em; }
@@ -7046,7 +7051,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #418-r78</div>
+            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #419-r79</div>
             
           </div>
 
