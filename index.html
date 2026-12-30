@@ -7077,7 +7077,7 @@ html.app-standalone body{ overscroll-behavior:none; -webkit-touch-callout:none; 
             </div>
             <p style="margin:18px 8px 0;font-size:12px;line-height:1.7;color:#8a8a95;text-align:center">履修登録など正式な手続きは大学の公式システムで行ってください。</p>
             <div style="text-align:center;padding:20px 0 8px;font-size:12px;color:#8a8a95"><a href="terms.html" style="color:#8a8a95;text-decoration:none">利用規約</a><span style="margin:0 10px;color:#c9c9d1">|</span><a href="privacy.html" style="color:#8a8a95;text-decoration:none">プライバシーポリシー</a></div>
-            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #430-r82g</div>
+            <div id="me-webver" style="text-align:center;padding:2px 0 16px;font-size:11px;color:#b9b9c2">Web #431-r82h</div>
             
           </div>
 
@@ -7270,6 +7270,40 @@ window.__loadScriptOnce = function(src){
         return w < 1 ? 1 : w;
       }
       var CUR_WEEK = 8; /* 旧互換のための残置。実際の週判定は curWeekFor(c.term) */
+      /* 公式学年暦の授業最終日（上智大学 2026年度学年暦：春学期・2Q授業終了
+         7/24、秋学期・4Q授業終了 1/25）。週目表示の上限判定に使う。 */
+      var TERM_ENDS = { spring: "2026-07-24", autumn: "2027-01-25" };
+      /* 表示用の「授業の週」（round82h・全大学指示 2026-12-29）：curWeekFor は
+         学期開始からの暦週をそのまま数えるため、冬季休業の週まで数えてしまい、
+         全14回の科目で「15週目」と出る不具合があった。その科目が実際に開催される
+         週（全学休講日・休業期間は isClassDay が除外）だけを数え、授業最終日で
+         止め、その科目の授業計画の回数（sessTotal）を超えないようにする。
+         出欠判定側の curWeekFor / curIdxFor には触らない（表示専用）。 */
+      function teachWeekFor(c, sessTotal){
+        var slots = offeringSlots(c);
+        var base = TERM_STARTS[c.term] ? parseDateStr(TERM_STARTS[c.term]) : null;
+        if (!slots.length || !base) return curWeekFor(c.term);
+        var end = TERM_ENDS[c.term] ? parseDateStr(TERM_ENDS[c.term]) : null;
+        var nw = new Date();
+        var td = new Date(nw.getFullYear(), nw.getMonth(), nw.getDate());
+        if (td < base) td = base;
+        if (end && td > end) td = end;
+        var baseDow = (base.getDay() + 6) % 7;
+        var wkCal = Math.floor(Math.round((td - base) / 86400000) / 7) + 1;
+        var count = 0;
+        for (var w = 1; w <= wkCal; w++){
+          var has = false;
+          for (var si = 0; si < slots.length; si++){
+            var off = (slots[si].day - baseDow + 7) % 7;
+            var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + (w - 1) * 7 + off);
+            if (end && d.getTime() > end.getTime()) continue; /* 授業最終日より後（試験期間など）は数えない */
+            if (isClassDay(d)){ has = true; break; }
+          }
+          if (has) count++;
+        }
+        if (sessTotal > 0 && count > sessTotal) count = sessTotal;
+        return count < 1 ? 1 : count;
+      }
 
       /* ===== 起動構造化（2026-12-10 step2）: 科目カタログ（courses-light.js）
          は初回描画の経路から外し、遅延ロードする。初回描画に必要なのは
@@ -10896,7 +10930,7 @@ function __splitGrading(rows){
           '</ul>' +
           courseSchedHTML(c) +
           '<div class="panel"><div class="ph">成績評価</div>'+gradHtml+'</div>' +
-          '<div class="panel"><div class="ph">授業計画 <span class="weekpill">'+curWeekFor(c.term)+'週目</span></div>'+planHtml+
+          '<div class="panel"><div class="ph">授業計画 <span class="weekpill">'+teachWeekFor(c, sessTotal)+'週目</span></div>'+planHtml+
             (geoAutos.some(function(d){ return d.code===code; }) ? '<p class="src-note" style="margin-top:10px;line-height:1.75">違ったらその回をタップで修正（本人記録が優先）<br>確定は不要</p>' : '') +
             '<p class="src-note" style="margin-top:8px">'+(function(){ var __a = annualOf(c), __r3 = annualRange(c); return __a ? 'この授業は通年で全'+__a.total+'回です（'+(c.term === "spring" ? "春学期" : "秋学期")+'は第'+(__r3.from+1)+'〜'+__r3.to+'回）' : 'この授業は全'+sessionItems(c).length+'回です'; })() + (function(){ var pi = planItems(c); var np = 0, nn = 0; pi.forEach(function(x){ if (x.kind === "p") np++; if (x.kind === "n") nn++; }); var t = ""; if (np) t += "。部の概要" + np + "件"; if (nn) t += (np ? "と" : "。") + "備考" + nn + "件"; if (t) t += "は授業回数に含めていません"; return t; })() + '。進行は休講・補講で前後します。各回をタップすると、その回だけの出欠を記録できます。</p>' + (planConf(c) === 'unresolved' ? '<p class="src-note" style="margin-top:8px">この科目はシラバスの記載形式のため、授業内容と開催回の対応が確定していません。出欠は開催順に記録されます。</p>' : '') + '</div>' +
           (function(){
